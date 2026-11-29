@@ -116,7 +116,7 @@ Async path:
 | **Canvas** | Local drawing context for a `Rect` |
 | **Grid** | Off-screen `[][]Cell` framebuffer |
 | **Node** | Split tree node (leaf or split) |
-| **WidgetTree** | Split tree + focus + geometry (`BuildLayout`) |
+| **TileLayout** | Split tree + focus + geometry (`BuildLayout`) |
 | **Workspace / LayoutShell** | Middle chrome band; `LayoutShell` = pane-policy layer (`workspace*.go`) |
 | **CmdLine** | Top-level `:` command input band |
 | **Event bus** | `PostInterrupt` → `HandleInterrupt` → `platform.EventBus` → `*Ctl` |
@@ -217,8 +217,8 @@ sequenceDiagram
 |-------|------|--------------|
 | **Init** | `NewApp` | Opens screen, enables mouse |
 | **Canvas setup** | `UpdateCanvas` | Allocates grids at terminal size, rebuilds chrome rects |
-| **Register widgets** | `AddWidget` / `AddRowWidget` | Appends to the `WidgetsList` with its placement |
-| **Layout** | `WidgetsList.BuildLayout` per frame | Tab fills the screen; cmdline is a pinned tree leaf (`H-1`); wildmenu floats on `H-2` |
+| **Register widgets** | `AddWidget` / `AddRowWidget` | Appends to the `RowLayout` with its placement |
+| **Layout** | `RowLayout.BuildLayout` per frame | Tab fills the screen; cmdline is a pinned tree leaf (`H-1`); wildmenu floats on `H-2` |
 | **Run** | `Run` | Blocks until `Ctrl+D` |
 | **Close** | `Close` / defer | Restores terminal |
 
@@ -301,7 +301,7 @@ a.keyBindings.Bind(
 ## Layout and splits
 
 ```go
-tree := NewWidgetTree(initialWidget)
+tree := NewTileLayout(initialWidget)
 tree.Split(Vertical, rightWidget)    // left | right
 tree.Split(Horizontal, bottomWidget) // top / bottom (on focused pane)
 ```

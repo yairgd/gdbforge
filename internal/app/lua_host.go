@@ -35,7 +35,7 @@ type luaHost interface {
 	Mode() platform.Mode
 	SetMode(mode platform.Mode)
 	RequestFrame()
-	Layout() *termforge.WidgetTree
+	Layout() *termforge.TileLayout
 	Screen() tcell.Screen
 	FocusedWidget() termforge.NodeWidget
 	OutputWidget() *widgets.OutputWidget

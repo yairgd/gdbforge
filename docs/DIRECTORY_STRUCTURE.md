@@ -142,7 +142,7 @@ still one Go package, so controllers keep their unexported host interfaces.
 | `workspace.go` | `LayoutShell` — pane marks; embedded on app |
 | `workspace_policy.go` | Code/GDB/last activation, `FocusCode` |
 | `workspace_place.go` | `placeCodeInSlot`, logo slot, sticky-GDB swap / JumpBack |
-| `workspace_layout.go` | `ApplyLayout` mounts layout `WidgetTree` onto Tab |
+| `workspace_layout.go` | `ApplyLayout` mounts layout `TileLayout` onto Tab |
 | `code_nav.go` | Thin Workspace delegates; `activeCodeWidget`; `sendGdbExec` via `Backend.MapExec` |
 | `inferior_tty.go` | `:set inferior-tty` (GDB live / DLV restart); builds the `internal/ttyhold` command line |
 | `events.go` | Debugger domain events (`BreakpointsChangedMsg`) |

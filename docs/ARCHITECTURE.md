@@ -31,7 +31,7 @@ consumer, which is why the two read like siblings.
 | `DebuggerApp`, the composition root | `termforge.App` — event loop, screen, draw orchestration |
 | Debugger panes (Code, Assembly, Breakpoints, Threads) | `DocumentView`, `TableWidget`, `CompositeTerminal` to build them from |
 | The `:gdb …` command tree and debugger key bindings | `CommandParser`, `CommandRegistry`, `KeyBindingRegistry` |
-| Named debugger workspaces and pane policy | `WidgetTree` geometry, focus, and marks |
+| Named debugger workspaces and pane policy | `TileLayout` geometry, focus, and marks |
 | GDB MI and Delve rpc2 clients | `ptyx` PTY plumbing the backends read and write through |
 
 Concretely: `DebuggerApp` embeds `*termforge.App` and implements `termforge.AppApi`,
@@ -635,12 +635,12 @@ Platform components do not import terminal or widget packages. Today many of the
 | **Viewport** | Scroll window over line `Buffer`; cursor, selection, ANSI path |
 | **TableWidget** | Columnar grid over `RectViewport`; row selection, `/search` |
 | **Widget** | View interface (`Draw`, `HandleEvent`); panes add `DrawStatusLine` as `NodeWidget` |
-| **WidgetTree** | Split-tree geometry + focus |
+| **TileLayout** | Split-tree geometry + focus |
 | **Window manager** | Tabs, splits, model-to-widget binding |
 
 **Design decision:** `Viewport` belongs to termforge because it manages scrolling, cursor visibility, and rendering. `Buffer` belongs to Platform because it holds data with no presentation logic.
 
-Implementation today: `termforge` (Canvas, Grid, WidgetTree) plus scroll/view helpers still migrating from `termforge/ptyx`.
+Implementation today: `termforge` (Canvas, Grid, TileLayout) plus scroll/view helpers still migrating from `termforge/ptyx`.
 
 ---
 
@@ -651,7 +651,7 @@ flowchart TB
     subgraph Presentation["Presentation · termforge"]
         App["App"]
         RootLayout["Root: TabBar / Workspace / CmdLine"]
-        SplitTree["Split tree · WidgetTree"]
+        SplitTree["Split tree · TileLayout"]
         Widgets["Widgets: Code, GDB, Cmd, …"]
         Render["Canvas → Grid → tcell"]
     end
@@ -698,10 +698,10 @@ flowchart TB
 | **Event bus** | `platform.EventBus` | Distribute typed messages to controller subscribers |
 | **Models** | `internal/gdbforge/models` on `*Ctl` | Own application state; controllers push `SetItems` / paint |
 | **Workspace** | `internal/app/workspace*.go` | Pane marks, placement, focus policy, layout apply above Tab |
-| **Window manager** | `termforge` (`WidgetTree`, `TabWidget`) | Generic layout / focus / splits (no debugger roles) |
+| **Window manager** | `termforge` (`TileLayout`, `TabWidget`) | Generic layout / focus / splits (no debugger roles) |
 | **Terminal application** | `termforge.App` | Event loop, screen init, widget registry, redraw orchestration |
 | **Root layout** | `termforge` (planned `RootLayout`) | Fixed TabBar, flexible Workspace band, fixed CmdLine |
-| **Split tree** | `termforge.WidgetTree`, `Node` | Recursive pane division inside Workspace |
+| **Split tree** | `termforge.TileLayout`, `Node` | Recursive pane division inside Workspace |
 | **Widget layer** | `termforge.Widget` + `gdbforge/widgets` | Views; host intents / callbacks; no business logic |
 | **Rendering** | `Canvas`, `Grid`, `Cell` | Local coordinates, border composition, terminal flush |
 | **Domain events** | `platform.EventBus` | Decouple widgets from app logic; typed handlers per `*Ctl` |
@@ -950,7 +950,7 @@ Terminal input routing (modes, trie, widget dispatch) is also centralized in **`
 
 ## Design principles
 
-These principles are **non-negotiable** for gdbforge. They explain many seemingly verbose abstractions (Canvas, WidgetTree, Grid).
+These principles are **non-negotiable** for gdbforge. They explain many seemingly verbose abstractions (Canvas, TileLayout, Grid).
 
 | # | Principle | Rationale |
 |---|-----------|-----------|
@@ -1005,12 +1005,12 @@ Controllers subscribe in `registerUIComponents()`; the app shell no longer switc
 ### Window manager
 
 - Manages layout (split tree, tabs).
-- **`termforge.WidgetTree`**, **`TabWidget`** — generic geometry and focus.
+- **`termforge.TileLayout`**, **`TabWidget`** — generic geometry and focus.
 - **`LayoutShell`** — gdbforge pane marks, sticky GDB, `:layout` apply (`workspace*.go`).
 
 ### Presentation (`termforge`)
 
-- `tcell.Screen` lifecycle, Canvas, Grid, WidgetTree, poll/draw loop.
+- `tcell.Screen` lifecycle, Canvas, Grid, TileLayout, poll/draw loop.
 - Must **not** parse GDB MI — delegates to app/controllers + `internal/gdb`.
 
 ### Application (`internal/app` + `internal/gdbforge`)
@@ -1217,7 +1217,7 @@ The debugger app follows **MVC** today (see [MVC (current)](#mvc-current)). Rema
 | Platform layer | `Buffer`, EventBus, Logger in platform package | Partial — `platform.EventBus` + `PostInterrupt` in use |
 | Viewport ownership | Viewport in termforge; Buffer in Platform | **Partial** — tabular lists migrated to `TableWidget`; Code/Help/FileList still Viewport |
 | TableWidget | Columnar lists off Viewport | **Done** — `termforge/table_*.go`; BP/threads/callstack adapters |
-| Root layout | Tab fills the screen; CmdLine pinned in the tree; wildmenu floating | Flat `WidgetsList` for chrome placement; `PinBottom` for the cmdline |
+| Root layout | Tab fills the screen; CmdLine pinned in the tree; wildmenu floating | Flat `RowLayout` for chrome placement; `PinBottom` for the cmdline |
 | TabBar | Multi-tab with header render | `TabWidget` — single tab, no header |
 | LayoutShell | Split tree + pane policy | **Done** — embedded; was `Workspace` |
 | CmdLine | Global `:` command input | `CmdWidget`; **Execute via app** (`SetOnExecute`) |
@@ -1225,7 +1225,7 @@ The debugger app follows **MVC** today (see [MVC (current)](#mvc-current)). Rema
 | Key chords | Configurable multi-key sequences | `Trie` on `DebuggerApp`; `Ctrl+W` focus chords |
 | Interaction modes | Mode + Activity + Confirm mini-machines | **Done** — Mode via `AppState`; Activity `activity.go`; Confirm `confirm_router.go` |
 | Rendering | Diff-based grid flush | **Partial** — `BackCells` diff in `Grid.Draw` |
-| Focus | Mode-aware routing | `WidgetTree.focus` + trie focus movement |
+| Focus | Mode-aware routing | `TileLayout.focus` + trie focus movement |
 | Split commands | `:vs`, `:split` | **Partial** — colon tree + `LayoutShell` |
 | Debugger | App-owned `Session` via Backend; MCP peer; view-only consoles | **Working** — GDB + Delve (`-g`); [DEBUGGER_INTEGRATION.md](DEBUGGER_INTEGRATION.md) |
 

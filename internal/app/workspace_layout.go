@@ -27,7 +27,7 @@ func (w *LayoutShell) ApplyLayout(name string) {
 	w.finishLayoutApply(name)
 }
 
-func (w *LayoutShell) buildLayout(name string) *termforge.WidgetTree {
+func (w *LayoutShell) buildLayout(name string) *termforge.TileLayout {
 	h := w.host
 	code := h.LayoutCodePane()
 	panes := h.DebugPanes(code)

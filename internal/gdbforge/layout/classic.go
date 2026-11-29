@@ -3,8 +3,8 @@ package layout
 import "github.com/yairgd/termforge"
 
 // BuildClassic builds a single horizontal split: Code over GDB.
-func BuildClassic(panes Panes) *termforge.WidgetTree {
-	tree := termforge.NewWidgetTree(panes.Code)
+func BuildClassic(panes Panes) *termforge.TileLayout {
+	tree := termforge.NewTileLayout(panes.Code)
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Horizontal, panes.GDB)
 	tree.FocusWidget(panes.GDB)

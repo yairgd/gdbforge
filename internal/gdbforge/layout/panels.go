@@ -16,8 +16,8 @@ const (
 //	Vertical: left = Code over GDB; right = Output over bottom half.
 //	Bottom half: (Threads | Callstack) over Breakpoints — Threads left, Callstack
 //	right, taking 2/3 of the bottom half; Breakpoints the remaining 1/3.
-func BuildPanels(panes Panes) *termforge.WidgetTree {
-	tree := termforge.NewWidgetTree(panes.Code)
+func BuildPanels(panes Panes) *termforge.TileLayout {
+	tree := termforge.NewTileLayout(panes.Code)
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Vertical, panes.Output)
 	tree.FocusWidget(panes.Code)

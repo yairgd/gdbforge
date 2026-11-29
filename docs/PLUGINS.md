@@ -59,7 +59,7 @@ gdbforge is designed for **extensibility**: custom debugger panes, scripted auto
 flowchart TB
     subgraph UI["termforge"]
         WidgetHost["Widget host / PluginPane"]
-        Tree["WidgetTree / split tree"]
+        Tree["TileLayout / split tree"]
     end
 
     subgraph PluginRuntime["Plugin runtime · planned"]
@@ -211,7 +211,7 @@ Maps to `Canvas` drawing helpers and command registry.
 ui.open_pane("my-plugin.trace", { direction = "vertical" })
 ```
 
-Maps to `WidgetTree.Split` / focus APIs on the active tab.
+Maps to `TileLayout.Split` / focus APIs on the active tab.
 
 ---
 

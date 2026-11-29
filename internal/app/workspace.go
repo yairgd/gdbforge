@@ -18,7 +18,7 @@ const (
 
 const widgetJumpMax = 32
 
-// LayoutShell owns gdbforge workspace policy above a termforge.WidgetTree:
+// LayoutShell owns gdbforge workspace policy above a termforge.TileLayout:
 // pane marks, placement, focus activation (Code/GDB/last), layout apply, and
 // focused-pane widget swap / jump-back.
 //
@@ -57,13 +57,13 @@ func (w *LayoutShell) Tab() *termforge.TabWidget {
 // forwarding methods.
 //
 // Returns nil before the shell is wired and when the tab hosts a non-split
-// Layout. Callers must nil-check: only some WidgetTree methods guard a nil
+// Layout. Callers must nil-check: only some TileLayout methods guard a nil
 // receiver, so the navigation and split calls panic on a nil layout.
-func (w *LayoutShell) Layout() *termforge.WidgetTree {
+func (w *LayoutShell) Layout() *termforge.TileLayout {
 	if w == nil || w.tab == nil {
 		return nil
 	}
-	lay, _ := w.tab.Layout().(*termforge.WidgetTree)
+	lay, _ := w.tab.Layout().(*termforge.TileLayout)
 	return lay
 }
 

@@ -129,7 +129,7 @@ flowchart TB
 
 *Source: [`diagrams/input_routing.mermaid`](diagrams/input_routing.mermaid)*
 
-**Gap:** focus-aware routing inside the workspace is partial (`WidgetTree.focus` exists). Insert mode is wired for the focused console pane.
+**Gap:** focus-aware routing inside the workspace is partial (`TileLayout.focus` exists). Insert mode is wired for the focused console pane.
 
 ### Widget-level handling
 

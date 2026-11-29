@@ -8,11 +8,11 @@ import (
 // BuildDefault builds:
 //
 //	Vertical: left = Code over GDB; right = Output / Breakpoints / Threads / Call stack.
-func BuildDefault(panes Panes, ratios platform.DefaultLayoutRatios) *termforge.WidgetTree {
+func BuildDefault(panes Panes, ratios platform.DefaultLayoutRatios) *termforge.TileLayout {
 	ratios.Left = clampRatio(ratios.Left)
 	ratios.Output = clampRatio(ratios.Output)
 	ratios.BottomFirst = clampRatio(ratios.BottomFirst)
-	tree := termforge.NewWidgetTree(panes.Code)
+	tree := termforge.NewTileLayout(panes.Code)
 	tree.SetEqualAlways(true)
 	tree.Split(termforge.Vertical, panes.Output)
 	tree.FocusWidget(panes.Code)
