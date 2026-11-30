@@ -36,6 +36,14 @@ func (b *DLVBackend) idleRPCClient() (c *dlv.Client, busy bool) {
 	return c, false
 }
 
+// targetBusy reports a running target. Selecting a frame/goroutine then would
+// block on Delve until the next stop (rpc on the UI thread, or a CLI line
+// queued behind `continue`), leaving Ctrl-C unanswered.
+func (b *DLVBackend) targetBusy() bool {
+	_, busy := b.idleRPCClient()
+	return busy
+}
+
 // boundedRPC runs fn but stops waiting when ctx ends, so a stalled Delve call
 // cannot freeze the caller. The call itself finishes in the background.
 func boundedRPC[T any](ctx context.Context, fn func() (T, bool)) (T, bool) {

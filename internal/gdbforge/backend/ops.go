@@ -23,6 +23,9 @@ func (b *GDBBackend) SelectFrame(env CommandEnv, level int, _ NavigationOpts) {
 
 // SelectFrame sends a frame selection command on Delve CLI.
 func (b *DLVBackend) SelectFrame(env CommandEnv, level int, opts NavigationOpts) {
+	if b.targetBusy() {
+		return
+	}
 	cmd := fmt.Sprintf("frame %d", level)
 	if opts.Async {
 		go SendDebuggerCmd(env, cmd)
@@ -38,6 +41,9 @@ func (b *GDBBackend) SelectThread(env CommandEnv, id string, _ NavigationOpts) {
 
 // SelectThread sends a goroutine selection command on Delve.
 func (b *DLVBackend) SelectThread(env CommandEnv, id string, opts NavigationOpts) {
+	if b.targetBusy() {
+		return
+	}
 	if b.selectGoroutineRPC(id) {
 		return
 	}
