@@ -26,7 +26,7 @@ type BreakpointWidget struct {
 
 	items []models.BreakInfo
 
-	mouseDown bool
+	mouse listMouse // click handling of the list
 }
 
 func NewBreakpointWidget() *BreakpointWidget {
@@ -40,6 +40,7 @@ func NewBreakpointWidget() *BreakpointWidget {
 	tbl.AddColumn("Loc")
 
 	w := &BreakpointWidget{TableWidget: tw}
+	w.mouse = listMouse{tw: tw, move: w.move, activate: func() { w.activateSelected(false) }}
 	tw.SetRowStyleFunc(w.rowStyle)
 	tw.SetFill(w.fillTable)
 	w.initKeyBindings()
@@ -164,7 +165,7 @@ func (w *BreakpointWidget) fillTable(t *termforge.Table) {
 func (w *BreakpointWidget) HandleEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
-		handleListMouse(w.TableWidget, &w.mouseDown, e, w.move, func() { w.activateSelected(false) })
+		w.mouse.handle(e)
 	case *tcell.EventKey:
 		w.HandleFocusKey(e)
 	}
@@ -173,7 +174,7 @@ func (w *BreakpointWidget) HandleEvent(ev tcell.Event) {
 func (w *BreakpointWidget) SetFocused(focused bool) {
 	w.TableWidget.SetFocused(focused)
 	if !focused {
-		w.mouseDown = false
+		w.mouse.cancel()
 	}
 }
 

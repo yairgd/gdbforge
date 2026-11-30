@@ -5,32 +5,42 @@ import (
 	"github.com/yairgd/termforge"
 )
 
-// handleListMouse is the mouse handling shared by the debug list panes
-// (threads, call stack, breakpoints): the wheel moves and activates, a press on
-// a row selects it, and the release after that press activates. *down tracks
-// the press across events so drag samples do not activate.
-func handleListMouse(tw *termforge.TableWidget, down *bool, e *tcell.EventMouse, move func(int), activate func()) {
-	if tw.TryDoubleClickWord(e) {
+// listMouse is the mouse handling shared by the debug list panes (threads, call stack,
+// breakpoints): the wheel moves and activates, a press on a row selects it, and the release
+// after that press activates (not the press, so a double-click word copy or a drag does not
+// activate). down is the press-to-release pairing.
+type listMouse struct {
+	tw       *termforge.TableWidget
+	move     func(delta int)
+	activate func()
+	down     bool
+}
+
+// cancel forgets a press whose release will not arrive (the pane lost focus).
+func (m *listMouse) cancel() { m.down = false }
+
+func (m *listMouse) handle(e *tcell.EventMouse) {
+	if m.tw.TryDoubleClickWord(e) {
 		return
 	}
 	btns := e.Buttons()
 	switch {
 	case btns&tcell.WheelUp != 0:
-		move(-1)
-		activate()
+		m.move(-1)
+		m.activate()
 	case btns&tcell.WheelDown != 0:
-		move(1)
-		activate()
+		m.move(1)
+		m.activate()
 	case btns&tcell.ButtonPrimary != 0:
-		if row, ok := tw.HitDataRow(e.Position()); ok {
-			tw.SetSelectedRow(row)
-			*down = true
+		if row, ok := m.tw.HitDataRow(e.Position()); ok {
+			m.tw.SetSelectedRow(row)
+			m.down = true
 		}
-	case *down:
-		*down = false
-		if row, ok := tw.HitDataRow(e.Position()); ok {
-			tw.SetSelectedRow(row)
+	case m.down:
+		m.down = false
+		if row, ok := m.tw.HitDataRow(e.Position()); ok {
+			m.tw.SetSelectedRow(row)
 		}
-		activate()
+		m.activate()
 	}
 }

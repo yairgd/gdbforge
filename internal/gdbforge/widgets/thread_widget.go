@@ -24,7 +24,7 @@ type ThreadWidget struct {
 
 	items []models.ThreadInfo
 
-	mouseDown   bool
+	mouse       listMouse // click handling of the list
 	lastActID   string
 	lastActTime time.Time
 }
@@ -40,6 +40,7 @@ func NewThreadWidget() *ThreadWidget {
 	tbl.AddColumn("Loc")
 
 	w := &ThreadWidget{TableWidget: tw}
+	w.mouse = listMouse{tw: tw, move: w.move, activate: w.activateSelected}
 	tw.SetRowStyleFunc(w.rowStyle)
 	tw.SetFill(w.fillTable)
 	w.initKeyBindings()
@@ -164,7 +165,7 @@ func (w *ThreadWidget) fillTable(t *termforge.Table) {
 func (w *ThreadWidget) HandleEvent(ev tcell.Event) {
 	switch e := ev.(type) {
 	case *tcell.EventMouse:
-		handleListMouse(w.TableWidget, &w.mouseDown, e, w.move, w.activateSelected)
+		w.mouse.handle(e)
 	case *tcell.EventKey:
 		w.HandleFocusKey(e)
 	}
@@ -173,7 +174,7 @@ func (w *ThreadWidget) HandleEvent(ev tcell.Event) {
 func (w *ThreadWidget) SetFocused(focused bool) {
 	w.TableWidget.SetFocused(focused)
 	if !focused {
-		w.mouseDown = false
+		w.mouse.cancel()
 	}
 }
 
