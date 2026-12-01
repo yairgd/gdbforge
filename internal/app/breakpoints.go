@@ -76,6 +76,17 @@ func (c *breakCtl) cmdEnv() backend.CommandEnv {
 	}
 }
 
+// targetRunning: Delve serves breakpoint RPCs only after the target stops, and
+// the UI-thread call would hang it, so edits are ignored while it runs.
+func (c *breakCtl) targetRunning() bool {
+	h := c.host
+	if h == nil || h.Backend() == nil {
+		return false
+	}
+	running, ok := h.Backend().TargetRunning()
+	return ok && running
+}
+
 func (c *breakCtl) applyBreakIntent(intent models.BreakIntent) {
 	h := c.host
 	if h == nil || h.Backend() == nil {
@@ -192,7 +203,7 @@ func (c *breakCtl) restoreSaved(saved []models.BreakInfo) {
 
 // Toggle enable/disable at the BreakpointWidget selection index.
 func (c *breakCtl) Toggle(index int) {
-	if c.list == nil {
+	if c.list == nil || c.targetRunning() {
 		return
 	}
 	h := c.host
@@ -217,7 +228,7 @@ func (c *breakCtl) Toggle(index int) {
 }
 
 func (c *breakCtl) Delete(index int) {
-	if c.list == nil {
+	if c.list == nil || c.targetRunning() {
 		return
 	}
 	intent, ok := c.list.DeleteAt(index)
@@ -229,7 +240,7 @@ func (c *breakCtl) Delete(index int) {
 }
 
 func (c *breakCtl) onCodeBreakToggle(path string, line int) {
-	if c.list == nil || path == "" || line < 1 {
+	if c.list == nil || c.targetRunning() || path == "" || line < 1 {
 		return
 	}
 	intent, ok := c.list.ToggleInsertClear(path, line)
@@ -241,7 +252,7 @@ func (c *breakCtl) onCodeBreakToggle(path string, line int) {
 }
 
 func (c *breakCtl) ToggleAsm(addr string) {
-	if c.list == nil {
+	if c.list == nil || c.targetRunning() {
 		return
 	}
 	addr = parse.NormalizeAddr(addr)
@@ -257,7 +268,7 @@ func (c *breakCtl) ToggleAsm(addr string) {
 }
 
 func (c *breakCtl) toggleCodeBreakEnableOn(cw *widgets.CodeWidget) {
-	if cw == nil || c.list == nil {
+	if cw == nil || c.list == nil || c.targetRunning() {
 		return
 	}
 	h := c.host
@@ -286,7 +297,7 @@ func (c *breakCtl) toggleCodeBreakEnableOn(cw *widgets.CodeWidget) {
 
 func (c *breakCtl) ToggleAsmEnable() {
 	h := c.host
-	if h == nil || h.AssemblyWidget() == nil || c.list == nil {
+	if h == nil || h.AssemblyWidget() == nil || c.list == nil || c.targetRunning() {
 		return
 	}
 	aw := h.AssemblyWidget()

@@ -86,6 +86,9 @@ func (b *GDBBackend) InsertBreakpoint(env CommandEnv, file string, line int) {
 }
 
 func (b *DLVBackend) InsertBreakpoint(env CommandEnv, file string, line int) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.insertBreakpointRPC(file, line) {
 		return
 	}
@@ -102,6 +105,9 @@ func (b *GDBBackend) ClearBreakpointAt(env CommandEnv, file string, line int, nu
 }
 
 func (b *DLVBackend) ClearBreakpointAt(env CommandEnv, file string, line int, number int) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.clearBreakpointRPC(file, line, "", number) {
 		return
 	}
@@ -122,6 +128,9 @@ func (b *GDBBackend) ClearBreakpointAddr(env CommandEnv, addr string, number int
 }
 
 func (b *DLVBackend) ClearBreakpointAddr(env CommandEnv, addr string, number int) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.clearBreakpointRPC("", 0, addr, number) {
 		return
 	}
@@ -138,6 +147,9 @@ func (b *GDBBackend) DisableBreakpoint(env CommandEnv, number int) {
 }
 
 func (b *DLVBackend) DisableBreakpoint(env CommandEnv, number int) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.disableBreakpointRPC(number) {
 		return
 	}
@@ -150,6 +162,9 @@ func (b *GDBBackend) SetBreakpointCondition(env CommandEnv, number int, cond str
 }
 
 func (b *DLVBackend) SetBreakpointCondition(env CommandEnv, number int, cond string) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.setBreakpointConditionRPC(number, cond) {
 		return
 	}
@@ -162,6 +177,9 @@ func (b *GDBBackend) InsertBreakpointAddr(env CommandEnv, addr string) {
 }
 
 func (b *DLVBackend) InsertBreakpointAddr(env CommandEnv, addr string) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
 	if b.insertBreakpointAddrRPC(addr) {
 		return
 	}
