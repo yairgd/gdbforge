@@ -82,6 +82,7 @@ func (a *DebuggerApp) tryDropDlvRunningEnter(ev *tcell.EventKey) bool {
 			_ = tty.SendRaw("\x15")
 		}
 		a.console.dlvLine.reset()
+		a.gdbWidget.AppendHostLine("target is running: `" + line + "` ignored (Ctrl-C to halt first)")
 	}
 	return running
 }
