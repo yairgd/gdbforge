@@ -49,6 +49,13 @@ func (a *DebuggerApp) sendGdbExec(cmd string) {
 	if a.gdbWidget == nil || cmd == "" || a.backend == nil {
 		return
 	}
+	// Delve queues a resume sent while the target runs (backend drops it too);
+	// say why nothing happens.
+	if a.backend.WireCLILineTap() && backend.IsRunCmd(cmd) && a.backendSaysRunning() {
+		a.gdbWidget.AppendHostLine("target is running: `" + cmd + "` ignored (Ctrl-C to halt first)")
+		a.RequestFrame()
+		return
+	}
 	a.backend.ExecUI(backend.CommandEnv{
 		Session:  a.GDB(),
 		App:      a.State(),
