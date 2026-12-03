@@ -6,6 +6,7 @@ import (
 
 	tcell "github.com/gdamore/tcell/v2"
 
+	"github.com/yairgd/gdbforge/internal/gdbforge/backend"
 	"github.com/yairgd/gdbforge/internal/gdbforge/widgets"
 	"github.com/yairgd/termforge"
 	"github.com/yairgd/termforge/platform"
@@ -58,19 +59,31 @@ func (a *DebuggerApp) tryGlobalInterrupt(ev *tcell.EventKey) bool {
 	return true
 }
 
-// tryDropDlvRunningEnter swallows a bare Enter in the Delve console while the
-// target runs. Delve's CLI repeats the last command on an empty line, so the
-// queued Enter re-runs `continue` as soon as the target stops (breakpoint or
-// Ctrl-C) and the console stays busy until the program exits.
+// tryDropDlvRunningEnter swallows a bare Enter or a typed resume (`c`, `n`, …)
+// in the Delve console while the target runs. Delve queues it behind the
+// running target (CLI repeats the last command on an empty line), so it
+// re-resumes as soon as the target stops (breakpoint or Ctrl-C): Ctrl-C can
+// no longer halt it and the console stays busy until the program exits.
 func (a *DebuggerApp) tryDropDlvRunningEnter(ev *tcell.EventKey) bool {
 	if ev.Key() != tcell.KeyEnter || !a.focusedIsGdb() || a.backend == nil || !a.backend.WireCLILineTap() {
 		return false
 	}
-	if len(a.console.dlvLine.buf) > 0 {
-		return false // a typed command: let Delve queue it
+	line := strings.TrimSpace(string(a.console.dlvLine.buf))
+	if line != "" && !backend.IsRunCmd(line) {
+		return false // other commands: let Delve queue them
 	}
-	running := a.Debug() != nil && a.Debug().InferiorRunning()
-	return running || a.backendSaysRunning()
+	running := a.backendSaysRunning()
+	if line == "" && a.Debug() != nil && a.Debug().InferiorRunning() {
+		running = true // bare Enter: the flag is enough (no rpc2 client to ask)
+	}
+	if running && line != "" {
+		// Ctrl-U erases the typed resume from Delve's line editor.
+		if tty := debuggerCLITTY(a.backend); tty != nil {
+			_ = tty.SendRaw("\x15")
+		}
+		a.console.dlvLine.reset()
+	}
+	return running
 }
 
 // tryGlobalEOF handles Ctrl-D in any mode/focus via the Confirm facade.

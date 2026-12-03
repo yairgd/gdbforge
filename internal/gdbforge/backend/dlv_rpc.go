@@ -246,8 +246,13 @@ func (b *DLVBackend) execViaRPC(env CommandEnv, cmd string, ui bool) bool {
 	send, marksRunning := b.MapExec(cmd)
 	// A second resume while one is in flight would queue on the server and
 	// fire as soon as the first stops, running straight past the breakpoint.
+	// targetBusy also catches a target resumed from the Delve console.
 	switch strings.TrimSpace(send) {
-	case "continue", "next", "step", "stepout", "nexti", "stepi", "restart":
+	case "continue", "next", "step", "stepout", "nexti", "stepi":
+		if b.targetBusy() || !b.resuming.CompareAndSwap(false, true) {
+			return true
+		}
+	case "restart":
 		if !b.resuming.CompareAndSwap(false, true) {
 			return true
 		}
@@ -316,6 +321,9 @@ func (b *DLVBackend) noteStop(st *api.DebuggerState, err error) {
 		return
 	}
 	var sb strings.Builder
+	// The parser buffers a half-typed console line (no newline yet); start a
+	// new line so the banner is not glued to it and lost.
+	sb.WriteString("\n")
 	switch {
 	case st != nil && st.Exited: // Delve also sets Err ("Process N has exited") for this
 		fmt.Fprintf(&sb, "Process has exited with status %d\n", st.ExitStatus)

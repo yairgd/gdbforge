@@ -19,7 +19,7 @@ func TestNoteStopText(t *testing.T) {
 		File: "/src/hello.go", Line: 23, PC: 0x4b639b, Function: &api.Function{Name_: "main.main"},
 	}}
 	b.noteStop(stopped, nil)
-	if !strings.HasPrefix(got, "> main.main() /src/hello.go:23 (PC: 0x4b639b)\n") || !strings.HasSuffix(got, dlv.PromptToken+"\n") {
+	if !strings.HasPrefix(got, "\n> main.main() /src/hello.go:23 (PC: 0x4b639b)\n") || !strings.HasSuffix(got, dlv.PromptToken+"\n") {
 		t.Fatalf("stop text %q", got)
 	}
 	// and the real parser must accept it as a stop at that line
@@ -27,6 +27,12 @@ func TestNoteStopText(t *testing.T) {
 	u := in.PushRaw(got)
 	if u.Stopped == nil || u.Stopped.Line != 23 || u.Stopped.Func != "main.main" || !u.PromptReady {
 		t.Fatalf("parsed %+v", u)
+	}
+	// a half-typed console line (no newline) must not swallow the stop
+	in = dlv.NewInputState()
+	in.PushRaw("(dlv) c\r(dlv) \x1b[0K")
+	if u := in.PushRaw(got); u.Stopped == nil || u.Stopped.Line != 23 {
+		t.Fatalf("after half-typed line: parsed %+v", u)
 	}
 
 	// Delve sets Err as well when the process exits; that is an exit, not a failure.
@@ -39,7 +45,7 @@ func TestNoteStopText(t *testing.T) {
 
 	got = ""
 	b.noteStop(nil, errors.New("boom"))
-	if !strings.HasPrefix(got, "Command failed: boom") {
+	if !strings.HasPrefix(got, "\nCommand failed: boom") {
 		t.Fatalf("error text %q", got)
 	}
 	got = ""
