@@ -35,7 +35,9 @@ type State struct {
 	pcColor            tcell.Color
 	stackBreakColor    tcell.Color
 
-	breakMain        bool
+	breakMain bool
+	// listWrap: Up/Down in the breakpoint and stack panes wrap past the ends (default off).
+	listWrap         bool
 	gdbListenPrint   bool
 	gdbTargetPrint   bool
 	gdbConsoleSilent bool
@@ -99,6 +101,18 @@ func (s *State) ContinueAfterClear() bool {
 func (s *State) SetContinueAfterClear(v bool) {
 	s.mu.Lock()
 	s.continueAfterClear = v
+	s.mu.Unlock()
+}
+
+func (s *State) ListWrap() bool {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.listWrap
+}
+
+func (s *State) SetListWrap(v bool) {
+	s.mu.Lock()
+	s.listWrap = v
 	s.mu.Unlock()
 }
 

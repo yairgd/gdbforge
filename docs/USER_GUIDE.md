@@ -114,6 +114,7 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 - `esctocode` / `noesctocode` — Esc restores last pane / Code (default on)
 - `breakmain` / `nobreakmain` — insert `break main` on GDB start (default on); skipped when restoring `./.gdbforge/breakpoints.yaml` or when using `-x`/`-ex`
 - `gdblistenprint` / `nogdblistenprint` — paint App/MCP replies in GDB console (default on)
+- `listwrap` / `nolistwrap` — Up/Down in the Breakpoints and Call Stack panes wrap from last to first and back (default off: selection stops at the ends)
 - `gdbtargetprint` / `nogdbtargetprint` — also paint program stdout in GDB console like a classic terminal (default off); IO pane always uses the inferior PTY
 - `inferior-tty` / `inferior-tty internal` — route program stdio to an **external terminal** (TUI apps need a real VT; `:b io` is only a line console):
   - bare `:set inferior-tty` — open a terminal (`GDBFORGE_TERMINAL`) and attach stdio there

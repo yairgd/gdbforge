@@ -62,6 +62,8 @@ func (a *DebuggerApp) ExapData() {
 			commands.Cmd("nobreakmain", a.SetBreakMainOff),
 			commands.Cmd("gdblistenprint", a.SetGdbListenPrintOn),
 			commands.Cmd("nogdblistenprint", a.SetGdbListenPrintOff),
+			commands.Cmd("listwrap", a.SetListWrapOn),
+			commands.Cmd("nolistwrap", a.SetListWrapOff),
 			commands.Cmd("gdbtargetprint", a.SetGdbTargetPrintOn),
 			commands.Cmd("nogdbtargetprint", a.SetGdbTargetPrintOff),
 			commands.CmdRest("log", a.SetLogCmd),

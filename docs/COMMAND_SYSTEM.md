@@ -100,7 +100,7 @@ Each node is either a **container** (has children, no action) or a **leaf** (has
 ├── b <name>      → Action: OnBuffer (about/logger/gdb/breakpoint/threads/callstack/output/exec or open file)
 ├── edit [name]   → Action: OnEdit (picker, or open file; unique prefix :e)
 ├── layout <name> → Action: OnLayout (default | panels | classic)
-├── set           → equalalways | noequalalways | clearoutput | noclearoutput | continueafterclear | nocontinueafterclear | esctocode | noesctocode | breakmain | nobreakmain | gdblistenprint | nogdblistenprint | gdbtargetprint | nogdbtargetprint | inferior-tty <path> | markcolor <name> | markdimcolor <name> | breakcolor <name> | breakdisabledcolor <name>
+├── set           → equalalways | noequalalways | clearoutput | noclearoutput | continueafterclear | nocontinueafterclear | esctocode | noesctocode | breakmain | nobreakmain | gdblistenprint | nogdblistenprint | listwrap | nolistwrap | gdbtargetprint | nogdbtargetprint | inferior-tty <path> | markcolor <name> | markdimcolor <name> | breakcolor <name> | breakdisabledcolor <name>
 ├── vs            → Action: SplitVertical
 ├── split         → Action: SplitHorizontal
 ├── clear         → Action: ClearFocus
@@ -291,6 +291,7 @@ Vim-like buffers use the same pattern:
 | `:set continueafterclear` / `:set nocontinueafterclear` | `Cmd` under `set` | After removing a breakpoint while the inferior was running, resume with `continue` (default **off** — stay stopped). Inserting a breakpoint still auto-continues; `frame`/`thread` never auto-continue. |
 | `:set esctocode` / `:set noesctocode` | `Cmd` under `set` | Esc restores the last non-Code/non-GDB pane when one was focused, otherwise focuses the CodeWidget leaf (default **on**). With `noesctocode`, Esc only leaves insert → normal and keeps the current pane focused. |
 | `:set breakmain` / `:set nobreakmain` | `Cmd` under `set` | Insert `break main` when the GDB session starts (default **on**). Skipped when restoring `./.gdbforge/breakpoints.yaml` or when GDB args include `-x`/`-ex` (`HasInitScript`). `:set breakmain` also inserts immediately if a session is already live. |
+| `:set listwrap` / `:set nolistwrap` | `Cmd` under `set` | Up/Down/wheel in the Breakpoints and Call Stack panes wrap past the last/first row (default **off**: the selection stops at the ends). |
 | `:set gdbtargetprint` / `:set nogdbtargetprint` | `Cmd` under `set` | Also show program stdout in the GDB console (legacy; default **off** except Delve). |
 | `:set inferior-tty` / `:set inferior-tty internal` | `CmdRestComplete` under `set` | No arg: open external terminal and route program stdio there. `internal` restores `:b io`. Optional `/dev/pts/N`. Tab: `internal`. **GDB:** live `-inferior-tty-set`. **Delve:** opens headless dlv in an external terminal and connects (same as `:lua dlv_port`); startup equivalent: `-inferior-tty external`. |
 | `:set markcolor <name>` | `CmdRest` under `set` | Focused selected-row color for list panes / file picker (default **blue**). |

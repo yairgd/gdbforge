@@ -16,6 +16,17 @@ type listMouse struct {
 	down     bool
 }
 
+// moveRow moves tw's selection by delta. Without wrap it stops at the first/last row
+// (termforge's MoveSelection always wraps).
+func moveRow(tw *termforge.TableWidget, delta int, wrap bool) {
+	if wrap {
+		tw.MoveSelection(delta)
+		return
+	}
+	tw.SetSelectedRow(tw.SelectedRow() + delta) // clamped to the row range
+	tw.EnsureRowVisible()
+}
+
 // cancel forgets a press whose release will not arrive (the pane lost focus).
 func (m *listMouse) cancel() { m.down = false }
 

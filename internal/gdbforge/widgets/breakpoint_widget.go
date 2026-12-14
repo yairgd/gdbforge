@@ -115,7 +115,7 @@ func (w *BreakpointWidget) move(delta int) {
 	if len(w.items) == 0 {
 		return
 	}
-	w.MoveSelection(delta)
+	moveRow(w.TableWidget, delta, w.state != nil && w.state.ListWrap())
 }
 
 func (w *BreakpointWidget) activateSelected(commitFocus bool) {

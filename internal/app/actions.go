@@ -306,6 +306,14 @@ func (app *DebuggerApp) SetGdbListenPrintOff(args ...any) {
 	app.Debug().SetGdbListenPrint(false)
 }
 
+func (app *DebuggerApp) SetListWrapOn(args ...any) {
+	app.Debug().SetListWrap(true)
+}
+
+func (app *DebuggerApp) SetListWrapOff(args ...any) {
+	app.Debug().SetListWrap(false)
+}
+
 func (app *DebuggerApp) SetGdbTargetPrintOn(args ...any) {
 	app.Debug().SetGdbTargetPrint(true)
 }

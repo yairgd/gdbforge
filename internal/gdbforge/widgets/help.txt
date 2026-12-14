@@ -117,6 +117,8 @@ Settings (:set …):
         Skipped when restoring .gdbforge/breakpoints.yaml or using -x.
     gdblistenprint / nogdblistenprint
         Paint App/MCP replies in GDB console (default on).
+    listwrap / nolistwrap
+        Up/Down in Breakpoints and Call Stack wrap past the ends (default off).
     gdbtargetprint / nogdbtargetprint
         Also paint program stdout in GDB console (default off),
         like a classic shared GDB terminal. IO pane always uses

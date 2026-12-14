@@ -419,10 +419,10 @@ Keys reach the focused leaf when not consumed by the trie / command mode:
 |--------|-----|--------|
 | **CodeWidget** | `e` | Enable/disable breakpoint at cursor (yellow when disabled; same as BreakpointWidget `e`) |
 | **CodeWidget** | **Space** | Insert/remove breakpoint at cursor line |
-| **BreakpointWidget** (`:b breakpoint`) | `j`/`k` or Up/Down, Enter / click-release | Select row; browse Code with blue cursor (━━▶ stays on StopLocation); green when row is stop PC |
+| **BreakpointWidget** (`:b breakpoint`) | `j`/`k` or Up/Down (stops at the first/last row; `:set listwrap` wraps), Enter / click-release | Select row; browse Code with blue cursor (━━▶ stays on StopLocation); green when row is stop PC |
 | **BreakpointWidget** | `e` | Toggle enable (remove/re-add in GDB; row stays) |
 | **BreakpointWidget** | `d` | Delete from list and GDB |
-| **ThreadWidget** / **CallStackWidget** | `j`/`k` or Up/Down, Enter / mouse **release** | Bold selection; activate sends MI `-thread-select` / `-stack-select-frame` (not CLI `thread`/`frame`, so the GDB console stays quiet); updates Code browse; green on stop PC; missing / `.so` → **not available** |
+| **ThreadWidget** / **CallStackWidget** | `j`/`k` or Up/Down (CallStack stops at the ends unless `:set listwrap`; Threads always wraps), Enter / mouse **release** | Bold selection; activate sends MI `-thread-select` / `-stack-select-frame` (not CLI `thread`/`frame`, so the GDB console stays quiet); updates Code browse; green on stop PC; missing / `.so` → **not available** |
 | **OutputWidget** (`:b io`, alias `:b output`) | PgUp/PgDn; type + Enter | Program stdin/stdout (inferior PTY); `<C-l>` clear; Ctrl-C → inferior; global Ctrl-D quits debugger; Ctrl-Z → SIGTSTP via inferior PTY |
 
 Full sync path: [DEBUGGER_INTEGRATION.md](DEBUGGER_INTEGRATION.md#breakpoints-and-source-sync). Persist: [breakpoint persistence](DEBUGGER_INTEGRATION.md#breakpoint-persistence).
