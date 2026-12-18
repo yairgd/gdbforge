@@ -408,8 +408,20 @@ func (c *Client) Close() {
 		return
 	}
 	if c.RPC != nil {
-		_ = c.RPC.Detach(true)
+		// Detach blocks while the target is running (Continue holds the server
+		// lock); this runs on the UI thread, so halt first and bound the wait.
+		rpc := c.RPC
 		c.RPC = nil
+		done := make(chan struct{})
+		go func() {
+			_, _ = rpc.Halt()
+			_ = rpc.Detach(true)
+			close(done)
+		}()
+		select {
+		case <-done:
+		case <-time.After(2 * time.Second):
+		}
 	}
 	if c.headless != nil && c.headless.Process != nil {
 		_ = c.headless.Process.Kill() // reaped by the Wait goroutine in newHeadlessRPCClient
