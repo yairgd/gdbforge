@@ -185,8 +185,14 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 	if wantExternal {
 		a.PostInterrupt(inferiorTTYSetMsg{path: "external"})
 	}
+	if len(a.cfg.StartupRun) > 0 {
+		a.PostInterrupt(startupRunMsg{cmds: a.cfg.StartupRun})
+	}
 	return nil
 }
+
+// startupRunMsg replays `-ex run`-style startup commands on the UI thread (see gdb.SplitStartupRun).
+type startupRunMsg struct{ cmds []string }
 
 func debuggerCLITTY(b backend.Backend) *ptyx.TTY {
 	if b == nil {

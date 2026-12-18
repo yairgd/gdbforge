@@ -254,6 +254,35 @@ func HasInitScript(gdbArgs []string) bool {
 	return false
 }
 
+// SplitStartupRun pulls run-control `-ex` commands (run, start, continue, …) out of gdbArgs.
+// GDB would execute them at startup, before the MI channel and inferior tty exist, so a
+// program that doesn't stop right away leaves gdbforge waiting for a prompt that never comes.
+// The caller replays them once the UI is up.
+func SplitStartupRun(gdbArgs []string) (kept, run []string) {
+	for i := 0; i < len(gdbArgs); i++ {
+		a := gdbArgs[i]
+		if (a == "-ex" || a == "--eval-command") && i+1 < len(gdbArgs) && isRunCommand(gdbArgs[i+1]) {
+			run = append(run, strings.TrimSpace(gdbArgs[i+1]))
+			i++
+			continue
+		}
+		kept = append(kept, a)
+	}
+	return kept, run
+}
+
+func isRunCommand(cmd string) bool {
+	f := strings.Fields(cmd)
+	if len(f) == 0 {
+		return false
+	}
+	switch f[0] {
+	case "run", "r", "start", "starti", "continue", "c":
+		return true
+	}
+	return false
+}
+
 func gdbArgsHasPaginationOff(gdbArgs []string) bool {
 	for i, a := range gdbArgs {
 		low := strings.ToLower(strings.TrimSpace(a))

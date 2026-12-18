@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"strings"
+
+	"github.com/yairgd/gdbforge/internal/gdb"
 )
 
 // Backend kinds selected with -g (default gdb).
@@ -42,6 +44,9 @@ type SessionConfig struct {
 	// For gdb: injected after --interpreter=mi2 (cgdb-style "[gdb options]").
 	// For dlv: program and args after `dlv exec --`.
 	GDBArgs []string
+	// StartupRun holds run-control `-ex` commands lifted out of GDBArgs (gdb only);
+	// they are sent once the UI is up (see gdb.SplitStartupRun).
+	StartupRun []string
 	// Connect is host:port of an already-listening headless dlv (-connect, dlv only).
 	// No program is needed; dlv exec is not run locally.
 	Connect string
@@ -111,6 +116,14 @@ func normalizeKind(k string) (string, error) {
 // ParseFlags turns argv (without the program name) into a SessionConfig.
 // It returns flag.ErrHelp for -h/-help so the caller can exit quietly.
 func ParseFlags(args []string) (SessionConfig, error) {
+	cfg, err := parseFlags(args)
+	if err == nil && cfg.IsGDB() {
+		cfg.GDBArgs, cfg.StartupRun = gdb.SplitStartupRun(cfg.GDBArgs)
+	}
+	return cfg, err
+}
+
+func parseFlags(args []string) (SessionConfig, error) {
 	before, after, passThrough := splitDashDash(args)
 
 	fs := flag.NewFlagSet("gdbforge", flag.ContinueOnError)

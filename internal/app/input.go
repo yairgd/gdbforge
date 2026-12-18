@@ -526,6 +526,13 @@ func (a *DebuggerApp) HandleTTYResume() {
 
 func (a *DebuggerApp) HandleInterrupt(ev *tcell.EventInterrupt) {
 	data := ev.Data()
+	if msg, ok := data.(startupRunMsg); ok {
+		for _, c := range msg.cmds {
+			a.sendGdbExec(c)
+		}
+		a.RequestFrame()
+		return
+	}
 	if msg, ok := data.(inferiorTTYSetMsg); ok {
 		if err := a.SetInferiorTTY(msg.path); err != nil {
 			if a.outputWidget != nil {
