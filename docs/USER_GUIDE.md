@@ -105,6 +105,8 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 - `:vs` / `:split` — vertical / horizontal split
 - `:vs asm` / `:sp asm` — Assembly right of / below Code
 - `:only` — keep focused pane only (same as Ctrl-W o)
+- `:tabnew` — start a second, independent session (own debugger, panes and cmdline) on the same program and arguments; a tab bar appears
+- `:tabnext [N]` / `gt`, `:tabprevious` / `gT` — switch tabs; `:tabclose` (or `:q` / `:q!`) ends only the current tab while others remain
 
 **Settings (`:set …`)**
 

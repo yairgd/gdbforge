@@ -219,7 +219,7 @@ func (app *DebuggerApp) Quit(args ...any) {
 	// :q / :quit — confirm when inferior alive (same as Ctrl-D).
 	// :q! / :quit! — force exit; teardown runs via defer app.Close() after Run().
 	if cmdArgsHasBang(args) {
-		app.Exit()
+		app.exitTab()
 		return
 	}
 	app.console.onGdbConsoleEOF()

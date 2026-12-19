@@ -17,6 +17,7 @@ import (
 //	/ → b <name>   (switch buffer)
 //	/ → lua <func> [args…]
 //	/ → edit [name]
+//	/ → tabnew, tabnext [N], tabprevious, tabclose  (each tab is its own session)
 //	/ → help, vs, split, only, clear, close, quit
 //	/ → :N / :0 (numeric goto — handled in handleUnknownCommand, not the trie)
 func (a *DebuggerApp) ExapData() {
@@ -91,6 +92,11 @@ func (a *DebuggerApp) ExapData() {
 		LeafRestComplete("vsplit", a.SplitVertical, a.splitAsmCompletions).
 		LeafRestComplete("sp", a.SplitHorizontal, a.splitAsmCompletions).
 		LeafRestComplete("split", a.SplitHorizontal, a.splitAsmCompletions).
+		Leaf("tabnew", a.OnTabNew).
+		LeafRest("tabnext", a.OnTabNext).
+		Leaf("tabprevious", a.OnTabPrev).
+		Leaf("tabprev", a.OnTabPrev).
+		Leaf("tabclose", a.OnTabClose).
 		Leaf("only", a.OnlyFocus).
 		Leaf("clear", a.ClearFocus).
 		Leaf("close", a.ClosePane).

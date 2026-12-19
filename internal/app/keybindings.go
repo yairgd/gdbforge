@@ -40,6 +40,14 @@ func (a *DebuggerApp) initNormalKeyBindings() {
 		"<C-w>o", "<C-w><C-o>",
 	)
 	a.keyBindings.Bind(
+		commands.NewCommand("tab-next", func(args ...any) { a.tabs.next() }),
+		"gt",
+	)
+	a.keyBindings.Bind(
+		commands.NewCommand("tab-prev", func(args ...any) { a.tabs.prev() }),
+		"gT",
+	)
+	a.keyBindings.Bind(
 		commands.NewCommand("jump-back", a.JumpBack),
 		"<C-o>",
 	)

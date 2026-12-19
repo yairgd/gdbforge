@@ -11,7 +11,7 @@ func (a *DebuggerApp) InitB() error {
 	a.ctx = platform.NewAppContext()
 	a.debug = debugstate.New(a.State())
 
-	if path := a.cfg.LogFile; path != "" {
+	if path := a.cfg.LogFile; path != "" && !a.child { // tabs share the first tab's log file
 		if err := a.enableFileLog(path); err != nil {
 			return err
 		}
@@ -36,18 +36,25 @@ func (a *DebuggerApp) InitB() error {
 	lay.SetLeafMark(leafMarkGDB, lay.FindLeaf(func(w termforge.Widget) bool { return w == a.gdbWidget }))
 	a.EnterInsertMode()
 	lay.SetOnResize(a.RequestFrame)
-	a.State().SetEqualAlways(true)
-	lay.SetEqualAlways(true)
-	// The workspace fills the screen; the cmdline is a pinned 1-row leaf at the
-	// bottom of the tree, so the line above it is that split's own separator.
-	a.AddWidget(a.Widget())
+	if !a.child { // a tab made by :tabnew keeps the user's :set [no]equalalways
+		a.State().SetEqualAlways(true)
+	}
+	lay.SetEqualAlways(a.State().EqualAlways())
+	if !a.child {
+		// The workspace fills the screen; the cmdline is a pinned 1-row leaf at the
+		// bottom of the tree, so the line above it is that split's own separator.
+		// The tab host paints the active tab's workspace (and the tab bar).
+		a.AddWidget(a.tabs)
+	}
 
 	a.cmdWidget = termforge.NewCmdWidget(a.commandReg)
 	a.cmdWidget.Ctx = a.ctx
 	a.cmdWidget.SetPostInterrupt(a.PostInterrupt)
 	a.cmdWidget.SetClipboard(a.ClipboardIO())
 	a.restoreCmdlineHistory()
-	a.SetCmdline(a.cmdWidget)
+	if !a.child { // tabs take over the cmdline when switched to (tabHost.activate)
+		a.SetCmdline(a.cmdWidget)
+	}
 	lay.PinBottom(a.cmdWidget, 1)
 
 	// Registered last so it paints over the workspace. Either view is floating,
@@ -60,12 +67,17 @@ func (a *DebuggerApp) InitB() error {
 	a.InitKeyBindings()
 	a.ExapData()
 
-	a.RegisterModeHandler(platform.ModeNormal, a.withGlobalKeys(a.handleNormalKey))
-	a.RegisterModeHandler(platform.ModeInsert, a.withGlobalKeys(a.handleInsertKey))
-	a.RegisterModeHandler(platform.ModeCommand, a.withGlobalKeys(a.handleCommandKey))
-	a.RegisterModeHandler(platform.ModeSearch, a.withGlobalKeys(a.handleSearchKey))
-	a.RegisterModeHandler(platform.ModeCompletion, a.withGlobalKeys(a.handleCompletionKey))
-	a.RegisterModeHandler(platform.ModeLua, a.withGlobalKeys(a.lua.handleKey))
+	if a.child {
+		return nil
+	}
+	// One handler per mode for the whole App; each runs the active tab's own.
+	h := a.tabs
+	a.RegisterModeHandler(platform.ModeNormal, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleNormalKey) }))
+	a.RegisterModeHandler(platform.ModeInsert, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleInsertKey) }))
+	a.RegisterModeHandler(platform.ModeCommand, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleCommandKey) }))
+	a.RegisterModeHandler(platform.ModeSearch, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleSearchKey) }))
+	a.RegisterModeHandler(platform.ModeCompletion, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleCompletionKey) }))
+	a.RegisterModeHandler(platform.ModeLua, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.lua.handleKey) }))
 	return nil
 }
 

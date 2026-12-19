@@ -892,7 +892,9 @@ func (c *luaCtl) detachUserRuntime(rt *luahost.Runtime) {
 // closeAll stops ticks, closes dynamic panes and user runtimes.
 func (c *luaCtl) closeAll() {
 	c.cancelJob()
-	c.leaveMode()
+	if c.active != nil { // not for a tab that never entered Lua mode: the mode is shared with the active tab
+		c.leaveMode()
+	}
 	for _, w := range c.dynamic {
 		if w != nil {
 			w.Close()

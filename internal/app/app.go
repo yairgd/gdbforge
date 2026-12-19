@@ -24,6 +24,14 @@ type DebuggerApp struct {
 	LayoutShell
 	DebugSession
 
+	// tabs is shared by every tab (this app included); child marks tabs made by
+	// :tabnew, which skip the one-per-process setup (see InitB). tabMode is the
+	// mode to restore when the tab is switched back to.
+	tabs    *tabHost
+	child   bool
+	tabMode platform.Mode
+	closed  bool
+
 	commandReg     *commands.CommandRegistry
 	keyBindings    *commands.KeyBindingRegistry
 	insertKeys     *commands.KeyBindingRegistry
@@ -66,12 +74,14 @@ func NewDebuggerApp(cfg SessionConfig, version string) (*DebuggerApp, error) {
 		return nil, err
 	}
 	dbg.App = termforge.NewApp()
-	dbg.App.Api = dbg
+	dbg.tabs = newTabHost(dbg.App)
+	dbg.App.Api = dbg.tabs
 	dbg.commandReg = commands.NewCommandRegistry()
 	if err := dbg.InitB(); err != nil {
 		dbg.Close()
 		return nil, err
 	}
+	dbg.tabs.apps = []*DebuggerApp{dbg}
 	return dbg, nil
 }
 
@@ -130,11 +140,33 @@ func (a *DebuggerApp) enableFileLog(path string) error {
 	return nil
 }
 
+// Close ends the whole program: every tab, then the terminal.
 func (a *DebuggerApp) Close() {
+	if a.tabs != nil {
+		for _, t := range append([]*DebuggerApp(nil), a.tabs.apps...) {
+			if t != a {
+				t.closeTab()
+			}
+		}
+	}
+	a.closeTab()
+	if a.App != nil {
+		a.App.Close()
+	}
+}
+
+// closeTab tears down this tab's session; the shared terminal stays up.
+func (a *DebuggerApp) closeTab() {
+	if a.closed {
+		return
+	}
+	a.closed = true
 	a.closeExternalInferiorHold()
 	a.lua.closeAll()
 	a.DebugSession.close(a)
-	a.saveCmdlineHistoryOnQuit()
+	if !a.child {
+		a.saveCmdlineHistoryOnQuit()
+	}
 	a.serial.Close()
 	a.children.KillAll()
 	if a.execClient != nil {
@@ -147,9 +179,6 @@ func (a *DebuggerApp) Close() {
 		}
 		_ = a.fileLog.Close()
 		a.fileLog = nil
-	}
-	if a.App != nil {
-		a.App.Close()
 	}
 }
 

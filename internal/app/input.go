@@ -558,7 +558,7 @@ func (a *DebuggerApp) HandleInterrupt(ev *tcell.EventInterrupt) {
 	}
 	if s, ok := data.(string); ok {
 		if s == "gdb-exit" {
-			a.Exit()
+			a.exitTab()
 			return
 		}
 		if a.gdbWidget != nil {

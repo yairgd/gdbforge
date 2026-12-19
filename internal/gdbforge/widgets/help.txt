@@ -77,6 +77,7 @@ Lua (ModeLua):
     Ctrl-W o       only — close other panes, keep focused
     Ctrl-W Ctrl-O  same as Ctrl-W o
     Ctrl-O         jump back after :b / :edit / :!
+    gt / gT        next / previous tab (wraps)
 
 === Colon commands ===
 
@@ -101,6 +102,14 @@ Layout:
     :vs asm / :sp asm  Assembly right of / below Code
     :vs / :split       vertical / horizontal split
     :only              keep focused pane only (Ctrl-W o)
+
+Tabs (each tab is its own debugger session):
+    :tabnew            new session on the same program and arguments;
+                       the tab bar appears with two or more tabs
+    :tabnext [N]       next tab, or tab N (gt)
+    :tabprevious       previous tab (gT); :tabprev is the short form
+    :tabclose          close this tab (:q / :q! do the same while
+                       other tabs remain)
 
 Settings (:set …):
     equalalways / noequalalways

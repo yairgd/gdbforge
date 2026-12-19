@@ -219,6 +219,19 @@ This separation is what made steps 1–6 safe: controllers could move behind hos
 
 Legacy note: older docs refer to `HandleCoreEvents` and `App.events` — removed in favor of `PostInterrupt` + `EventBus`.
 
+### Tabs: one `DebuggerApp` per session
+
+`:tabnew` builds a second complete `DebuggerApp` (its own backend, widgets, controllers, cmdline and layout). The apps share only the `termforge.App` (screen, event loop, mode). `tabHost` (`internal/app/tabs.go`) is the `AppApi` and the workspace fill widget, and sends everything the App delivers to the right app:
+
+| Input | Goes to |
+|-------|---------|
+| keys, mouse, paint | the active tab |
+| worker events (`PostInterrupt`, PTY bridges, goroutines) | the tab that posted them, even when another tab is on screen |
+
+Routing works because `DebuggerApp.Screen()` shadows the promoted `termforge.App.Screen()` and returns a wrapper whose `PostEvent` tags each interrupt with its app (`appMsg`); `tabHost.HandleInterrupt` unwraps it and calls that app's `HandleInterrupt`. Events of a closed tab are dropped. **Worker code must post through `a.Screen()` or `a.PostInterrupt`, never through the raw tcell screen**, or the event lands on the active tab instead of its owner.
+
+Per-process setup (log file, `-serve`, the workspace widget, mode handlers, saved history) runs for the first tab only (`child == false`); tabs made by `:tabnew` skip it. Switching saves the outgoing tab's mode and points the App's cmdline at the incoming tab's. Cmdline, search and completion modes are never restored on another tab. The tab bar is a `termforge.TabBarWidget` over a titles-only model, rebuilt when tabs change (a `TabWidget` cannot drop a tab).
+
 ### Orthogonal input mini-machines
 
 Global job-control keys are **not** Mode policy. Three orthogonal mini-machines compose at `withGlobalKeys`:
