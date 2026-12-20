@@ -124,7 +124,7 @@ func (a *DebuggerApp) debugPanes(code termforge.NodeWidget) layout.Panes {
 	}
 }
 
-// newStartupTab builds the initial wide workspace tab.
-func (a *DebuggerApp) newStartupTab(code termforge.NodeWidget) *termforge.TabWidget {
-	return termforge.NewTabWidget("wide", layout.BuildWide(a.debugPanes(code)))
+// newStartupLayout builds the initial wide workspace.
+func (a *DebuggerApp) newStartupLayout(code termforge.NodeWidget) *termforge.TileLayout {
+	return layout.BuildWide(a.debugPanes(code))
 }

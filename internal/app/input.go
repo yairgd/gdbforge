@@ -50,7 +50,7 @@ func (a *DebuggerApp) tryGlobalInterrupt(ev *tcell.EventKey) bool {
 	}
 	if w := a.focusedWidget(); w != nil {
 		if ts, ok := w.(termforge.TerminalSelectionPane); ok && ts.HasTerminalSelection() {
-			a.Tab().HandleEvent(ev)
+			a.HandleEvent(ev)
 			a.RequestFrame()
 			return true
 		}
@@ -160,7 +160,7 @@ func (a *DebuggerApp) handleInsertKey(ev *tcell.EventKey) bool {
 				return true
 			}
 		}
-		a.Tab().HandleEvent(ev)
+		a.HandleEvent(ev)
 		return true
 	}
 	if a.focusedIsLuaConsole() {
@@ -174,13 +174,13 @@ func (a *DebuggerApp) handleInsertKey(ev *tcell.EventKey) bool {
 				return true
 			}
 		}
-		a.Tab().HandleEvent(ev)
+		a.HandleEvent(ev)
 		return true
 	}
 	if a.tryKeyBindings(a.insertKeys, ev) {
 		return true
 	}
-	a.Tab().HandleEvent(ev)
+	a.HandleEvent(ev)
 	return true
 }
 
@@ -193,7 +193,7 @@ func (a *DebuggerApp) handleNormalKey(ev *tcell.EventKey) bool {
 		return true
 	}
 	if isCopyKey(ev) {
-		a.Tab().HandleEvent(ev)
+		a.HandleEvent(ev)
 		return true
 	}
 	// Focused scrollable panes (e.g. Log) handle their bindings without insert mode.
@@ -272,7 +272,7 @@ func (a *DebuggerApp) handleCompletionKey(ev *tcell.EventKey) bool {
 		forConsole := a.comp.isForGDB() || a.comp.isForLua()
 		a.comp.leaveMode()
 		if forConsole {
-			a.Tab().HandleEvent(ev)
+			a.HandleEvent(ev)
 			a.RequestFrame()
 		}
 		return true
@@ -323,7 +323,7 @@ func (a *DebuggerApp) handleCompletionKey(ev *tcell.EventKey) bool {
 		a.comp.setForGDB(false)
 		a.comp.setForLua(false)
 		a.SetMode(platform.ModeInsert)
-		a.Tab().HandleEvent(ev)
+		a.HandleEvent(ev)
 	} else {
 		a.SetMode(platform.ModeCommand)
 		a.cmdWidget.HandleEvent(ev)
@@ -414,7 +414,7 @@ func (a *DebuggerApp) HandleMouse(ev *tcell.EventMouse) {
 		}
 	}
 
-	a.Tab().HandleEvent(ev)
+	a.HandleEvent(ev)
 	// Always repaint so green stop marks / selection update after clicks.
 	a.RequestFrame()
 }

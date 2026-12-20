@@ -23,18 +23,19 @@ func (f *fakeShell) RequestFrame()                 { f.frames++ }
 type tabPing struct{ n int }
 
 // testTabs builds n tabs on a fake shell. Each tab records the tabPing events its bus gets.
-func testTabs(n int) (*tabHost, *fakeShell, []*DebuggerApp, [][]int) {
+func testTabs(n int) (*Workbench, *fakeShell, []*DebuggerApp, [][]int) {
 	sh := &fakeShell{mode: platform.ModeNormal}
-	h := &tabHost{shell: sh}
+	h := &Workbench{shell: sh}
 	got := make([][]int, n)
 	for i := 0; i < n; i++ {
 		i := i
-		a := &DebuggerApp{tabs: h, tabMode: platform.ModeInsert, child: i > 0}
+		a := &DebuggerApp{wb: h, tabMode: platform.ModeInsert}
 		a.initControllers() // closeTab runs the controllers' teardown
 		a.ctx.Bus = platform.NewEventBus()
 		platform.Subscribe(a.ctx.Bus, func(m tabPing) { got[i] = append(got[i], m.n) })
 		h.apps = append(h.apps, a)
 	}
+	h.syncTabs()
 	return h, sh, h.apps, got
 }
 
@@ -161,7 +162,7 @@ func TestCloseAppKeepsActiveTab(t *testing.T) {
 
 func TestCloseLastTabIsRefusedAndBarFollowsCount(t *testing.T) {
 	h, _, apps, _ := testTabs(2)
-	h.rebuildBar()
+	h.syncTabs()
 	if h.bar == nil {
 		t.Fatal("two tabs must show the bar")
 	}
@@ -172,5 +173,29 @@ func TestCloseLastTabIsRefusedAndBarFollowsCount(t *testing.T) {
 	h.closeApp(apps[1]) // the only tab: the caller exits the program instead
 	if len(h.apps) != 1 || apps[1].closed {
 		t.Fatal("the last tab must not be closed by closeApp")
+	}
+}
+
+// fakeAppShell stands in for the process in tests that need a non-nil appShell.
+type fakeAppShell struct{ appShell }
+
+func (fakeAppShell) RequestFrame() {}
+
+func (fakeAppShell) State() *platform.AppState { return nil }
+
+func (fakeAppShell) Suspend() {}
+
+func TestRootHasOneTabPerApp(t *testing.T) {
+	h, _, apps, _ := testTabs(3)
+	if h.root.Count() != 3 || h.bar == nil {
+		t.Fatalf("tabs=%d bar=%v, want 3 tabs and a bar", h.root.Count(), h.bar != nil)
+	}
+	h.switchTo(2)
+	if h.root.ActiveIndex() != 2 || h.root.Layout() != termforge.Layout(apps[2]) {
+		t.Fatalf("root active=%d, want the third app's layout", h.root.ActiveIndex())
+	}
+	h.closeApp(apps[1])
+	if h.root.Count() != 2 || h.root.ActiveIndex() != 1 {
+		t.Fatalf("after close: tabs=%d active=%d", h.root.Count(), h.root.ActiveIndex())
 	}
 }

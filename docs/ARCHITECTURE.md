@@ -219,18 +219,26 @@ This separation is what made steps 1–6 safe: controllers could move behind hos
 
 Legacy note: older docs refer to `HandleCoreEvents` and `App.events` — removed in favor of `PostInterrupt` + `EventBus`.
 
-### Tabs: one `DebuggerApp` per session
+### Tabs: a `Workbench` over one `DebuggerApp` per session
 
-`:tabnew` builds a second complete `DebuggerApp` (its own backend, widgets, controllers, cmdline and layout). The apps share only the `termforge.App` (screen, event loop, mode). `tabHost` (`internal/app/tabs.go`) is the `AppApi` and the workspace fill widget, and sends everything the App delivers to the right app:
+```text
+termforge.App          loop, screen, mode, clipboard
+└── Workbench          the open DebuggerApps, mode dispatch, tab bar, -serve
+    └── TabWidget      one tab per DebuggerApp
+        └── DebuggerApp    one debug session; a termforge.Layout over its own tile tree
+            └── TileLayout code | asm | gdb | … | cmdline leaf
+```
+
+`:tabnew` builds a second complete `DebuggerApp` (its own backend, widgets, controllers, cmdline and layout). The apps share only the `termforge.App` (screen, event loop, mode), and reach it through the small `appShell` interface (`internal/app/workbench.go`), never directly. The `Workbench` is the `AppApi` and the workspace fill widget, and sends everything the App delivers to the right app:
 
 | Input | Goes to |
 |-------|---------|
 | keys, mouse, paint | the active tab |
 | worker events (`PostInterrupt`, PTY bridges, goroutines) | the tab that posted them, even when another tab is on screen |
 
-Routing works because `DebuggerApp.Screen()` shadows the promoted `termforge.App.Screen()` and returns a wrapper whose `PostEvent` tags each interrupt with its app (`appMsg`); `tabHost.HandleInterrupt` unwraps it and calls that app's `HandleInterrupt`. Events of a closed tab are dropped. **Worker code must post through `a.Screen()` or `a.PostInterrupt`, never through the raw tcell screen**, or the event lands on the active tab instead of its owner.
+Routing works because each app's `appShell` (`appHost`) returns a screen whose `PostEvent` tags every interrupt with its app (`appMsg`); `Workbench.HandleInterrupt` unwraps it and calls that app's `HandleInterrupt`. Events of a closed tab are dropped. **Worker code must post through `a.Screen()` or `a.PostInterrupt`, never through the raw tcell screen**, or the event lands on the active tab instead of its owner.
 
-Per-process setup (log file, `-serve`, the workspace widget, mode handlers, saved history) runs for the first tab only (`child == false`); tabs made by `:tabnew` skip it. Switching saves the outgoing tab's mode and points the App's cmdline at the incoming tab's. Cmdline, search and completion modes are never restored on another tab. The tab bar is a `termforge.TabBarWidget` over a titles-only model, rebuilt when tabs change (a `TabWidget` cannot drop a tab).
+Per-process setup (`equalalways` default, the workspace widget, mode handlers, saved history, `-serve`) lives in `NewWorkbench`/`Workbench`, so `InitB` is the same for every tab. The log file is opened by the first tab and shared as a sink with later ones. Switching saves the outgoing tab's mode and points the App's cmdline at the incoming tab's. Cmdline, search and completion modes are never restored on another tab. The tab bar is a `termforge.TabBarWidget` over the Workbench's `TabWidget`, which is rebuilt when tabs change (a `TabWidget` cannot drop a tab). Each `DebuggerApp` is a `termforge.Layout`: it delegates to its `TileLayout` and paints its own completion wildmenu last, so there are no app-level floating widgets.
 
 ### Orthogonal input mini-machines
 

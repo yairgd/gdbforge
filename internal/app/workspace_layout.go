@@ -5,10 +5,10 @@ import (
 	"github.com/yairgd/termforge"
 )
 
-// ApplyLayout remounts the active tab with a freshly built named layout.
+// ApplyLayout remounts the workspace with a freshly built named layout.
 func (w *LayoutShell) ApplyLayout(name string) {
 	h := w.host
-	if w == nil || h == nil || w.Tab() == nil || !h.State().HasLayout(name) {
+	if w == nil || h == nil || w.lay == nil || !h.State().HasLayout(name) {
 		if w != nil && h != nil {
 			if log := h.LogNamed("layout"); log != nil {
 				log.Error("unknown layout: " + name)
@@ -23,7 +23,7 @@ func (w *LayoutShell) ApplyLayout(name string) {
 		}
 		return
 	}
-	w.Tab().SetLayout(lay)
+	w.lay = lay
 	w.finishLayoutApply(name)
 }
 

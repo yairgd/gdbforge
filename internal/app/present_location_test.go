@@ -17,7 +17,7 @@ func newLocationLeafApp() *DebuggerApp {
 	a := &DebuggerApp{
 		DebugSession: DebugSession{gdbWidget: gdb},
 	}
-	initLayoutShell(a, tab)
+	initLayoutShell(a, tab.Layout().(*termforge.TileLayout))
 	a.asm.host = a
 	a.asm.widget = asm
 	a.bufs.host = a

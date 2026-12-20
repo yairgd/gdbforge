@@ -26,53 +26,33 @@ const widgetJumpMax = 32
 // Generic pane operations stay on the layout — callers use Layout(), which
 // returns it concretely so nothing here forwards.
 //
-// LayoutShell is the split-tree policy layer specifically. A tab hosting some
-// other termforge.Layout needs its own policy, not these mark and slot APIs;
-// Layout() returns nil in that case.
+// LayoutShell is the split-tree policy layer; the DebuggerApp that embeds it is
+// the termforge.Layout a Workbench tab shows (workbench.go).
 type LayoutShell struct {
-	tab        *termforge.TabWidget
+	lay        *termforge.TileLayout
 	host       layoutHost
 	widgetJump []termforge.NodeWidget
 }
 
-func initLayoutShell(app *DebuggerApp, tab *termforge.TabWidget) {
+func initLayoutShell(app *DebuggerApp, lay *termforge.TileLayout) {
 	if app == nil {
 		return
 	}
-	app.tab = tab
+	app.lay = lay
 	app.host = app
 }
 
-// Tab returns the tab container. It only hosts the layout — use Layout for
-// pane, focus and mark operations.
-func (w *LayoutShell) Tab() *termforge.TabWidget {
-	if w == nil {
-		return nil
-	}
-	return w.tab
-}
-
-// Layout returns the active split layout for direct pane, focus and mark
-// operations. Typed concretely so callers need no assertion and Tab needs no
-// forwarding methods.
+// Layout returns the split layout for direct pane, focus and mark operations.
+// Typed concretely so callers need no assertion.
 //
-// Returns nil before the shell is wired and when the tab hosts a non-split
-// Layout. Callers must nil-check: only some TileLayout methods guard a nil
-// receiver, so the navigation and split calls panic on a nil layout.
+// Returns nil before the shell is wired. Callers must nil-check: only some
+// TileLayout methods guard a nil receiver, so the navigation and split calls
+// panic on a nil layout.
 func (w *LayoutShell) Layout() *termforge.TileLayout {
-	if w == nil || w.tab == nil {
-		return nil
-	}
-	lay, _ := w.tab.Layout().(*termforge.TileLayout)
-	return lay
-}
-
-// Widget returns the TabWidget as a termforge.Widget for App.AddWidget.
-func (w *LayoutShell) Widget() termforge.Widget {
 	if w == nil {
 		return nil
 	}
-	return w.tab
+	return w.lay
 }
 
 func isCodeWidget(w termforge.Widget) bool {

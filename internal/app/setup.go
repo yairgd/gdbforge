@@ -11,7 +11,7 @@ func (a *DebuggerApp) InitB() error {
 	a.ctx = platform.NewAppContext()
 	a.debug = debugstate.New(a.State())
 
-	if path := a.cfg.LogFile; path != "" && !a.child { // tabs share the first tab's log file
+	if path := a.cfg.LogFile; path != "" {
 		if err := a.enableFileLog(path); err != nil {
 			return err
 		}
@@ -27,7 +27,7 @@ func (a *DebuggerApp) InitB() error {
 		logo = widgets.NewLogoWidget()
 		a.logoWidget = logo
 	}
-	initLayoutShell(a, a.newStartupTab(logo))
+	initLayoutShell(a, a.newStartupLayout(logo))
 
 	lay := a.Layout()
 	lay.SetStatusClipboard(a.ClipboardIO())
@@ -36,48 +36,25 @@ func (a *DebuggerApp) InitB() error {
 	lay.SetLeafMark(leafMarkGDB, lay.FindLeaf(func(w termforge.Widget) bool { return w == a.gdbWidget }))
 	a.EnterInsertMode()
 	lay.SetOnResize(a.RequestFrame)
-	if !a.child { // a tab made by :tabnew keeps the user's :set [no]equalalways
-		a.State().SetEqualAlways(true)
-	}
 	lay.SetEqualAlways(a.State().EqualAlways())
-	if !a.child {
-		// The workspace fills the screen; the cmdline is a pinned 1-row leaf at the
-		// bottom of the tree, so the line above it is that split's own separator.
-		// The tab host paints the active tab's workspace (and the tab bar).
-		a.AddWidget(a.tabs)
-	}
 
 	a.cmdWidget = termforge.NewCmdWidget(a.commandReg)
 	a.cmdWidget.Ctx = a.ctx
 	a.cmdWidget.SetPostInterrupt(a.PostInterrupt)
 	a.cmdWidget.SetClipboard(a.ClipboardIO())
 	a.restoreCmdlineHistory()
-	if !a.child { // tabs take over the cmdline when switched to (tabHost.activate)
-		a.SetCmdline(a.cmdWidget)
-	}
 	lay.PinBottom(a.cmdWidget, 1)
 
-	// Registered last so it paints over the workspace. Either view is floating,
+	// Drawn after the workspace (DebuggerApp.Draw). Either view is floating,
 	// so neither reserves layout space and opening the wildmenu never reshapes
 	// the splits.
-	a.comp.attach(&termforge.CompletionMenu{}, a.addCompletionView())
+	a.comp.attach(&termforge.CompletionMenu{}, a.attachCompletionView())
 
 	a.registerUIComponents()
 
 	a.InitKeyBindings()
 	a.ExapData()
 
-	if a.child {
-		return nil
-	}
-	// One handler per mode for the whole App; each runs the active tab's own.
-	h := a.tabs
-	a.RegisterModeHandler(platform.ModeNormal, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleNormalKey) }))
-	a.RegisterModeHandler(platform.ModeInsert, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleInsertKey) }))
-	a.RegisterModeHandler(platform.ModeCommand, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleCommandKey) }))
-	a.RegisterModeHandler(platform.ModeSearch, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleSearchKey) }))
-	a.RegisterModeHandler(platform.ModeCompletion, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.handleCompletionKey) }))
-	a.RegisterModeHandler(platform.ModeLua, h.byMode(func(t *DebuggerApp) termforge.KeyHandler { return t.withGlobalKeys(t.lua.handleKey) }))
 	return nil
 }
 
@@ -87,15 +64,16 @@ func (a *DebuggerApp) InitB() error {
 // is the only line that has to change.
 const completionAsWindow = false
 
-// addCompletionView builds the chosen view and registers it.
-func (a *DebuggerApp) addCompletionView() termforge.CompletionView {
+// attachCompletionView builds the chosen view and keeps it with its placement;
+// Draw paints it over the workspace.
+func (a *DebuggerApp) attachCompletionView() termforge.CompletionView {
 	if completionAsWindow {
 		a.compPopup = termforge.NewCompletionPopupWidget(a.ctx)
-		a.AddFloatingWidget(a.compPopup, a.completionPopupRect)
+		a.compView, a.compRect = a.compPopup, a.completionPopupRect
 		return a.compPopup
 	}
 	bar := termforge.NewCompletionBarWidget(a.ctx)
-	a.AddFloatingWidget(bar, completionBarRect)
+	a.compView, a.compRect = bar, completionBarRect
 	return bar
 }
 

@@ -11,7 +11,6 @@ import (
 
 func TestKeyBindingsFallthroughUp(t *testing.T) {
 	a := &DebuggerApp{}
-	a.App = nil // unused
 	a.keyBindings = commands.NewKeyBindingRegistry()
 	a.keyBindings.Bind(
 		commands.NewHandledCommand("code-up", func() bool { return false }),

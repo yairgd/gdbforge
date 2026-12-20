@@ -48,7 +48,7 @@ func main() {
 		os.Exit(2)
 	}
 
-	dbg, err := app.NewDebuggerApp(cfg, version)
+	dbg, err := app.NewWorkbench(cfg, version)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "gdbforge: %v\n", err)
 		os.Exit(1)

@@ -16,19 +16,18 @@ import (
 
 const defaultLogFile = "gdbforge.log"
 
-// DebuggerApp is the composition root: App loop, LayoutShell, DebugSession,
-// and cross-cutting controllers (lua, search, serial, exec). Domain logic lives
-// on embedded DebugSession controllers and LayoutShell policy.
+// DebuggerApp is one debug session: LayoutShell, DebugSession, and cross-cutting
+// controllers (lua, search, serial, exec). Domain logic lives on embedded
+// DebugSession controllers and LayoutShell policy. The terminal and event loop
+// belong to the Workbench (workbench.go); a session reaches them through appShell.
 type DebuggerApp struct {
-	*termforge.App
+	appShell // the process services, given by the Workbench (workbench.go)
 	LayoutShell
 	DebugSession
 
-	// tabs is shared by every tab (this app included); child marks tabs made by
-	// :tabnew, which skip the one-per-process setup (see InitB). tabMode is the
+	// wb is the workbench holding every tab (this app included). tabMode is the
 	// mode to restore when the tab is switched back to.
-	tabs    *tabHost
-	child   bool
+	wb      *Workbench
 	tabMode platform.Mode
 	closed  bool
 
@@ -39,6 +38,8 @@ type DebuggerApp struct {
 
 	cmdWidget *termforge.CmdWidget
 	compPopup *termforge.CompletionPopupWidget
+	compView  termforge.Widget // the wildmenu view, painted over the workspace
+	compRect  func(termforge.Canvas) termforge.Rect
 	ctx       platform.AppContext
 	cfg       SessionConfig
 	version   string
@@ -61,28 +62,6 @@ type DebuggerApp struct {
 	aboutWidget *widgets.AboutWidget
 	helpWidget  *widgets.HelpWidget
 	logoWidget  *widgets.LogoWidget
-}
-
-// NewDebuggerApp builds the composition root. version is the link-time stamp
-// from package main (":b about" shows "not for release" for "dev").
-func NewDebuggerApp(cfg SessionConfig, version string) (*DebuggerApp, error) {
-	dbg := &DebuggerApp{cfg: cfg, version: version}
-	dbg.initControllers()
-	// Start the debugger before tcell Init() so a missing gdb/dlv binary
-	// exits on the normal terminal (cgdb-style) instead of leaving alt-screen on.
-	if err := dbg.initBackend(); err != nil {
-		return nil, err
-	}
-	dbg.App = termforge.NewApp()
-	dbg.tabs = newTabHost(dbg.App)
-	dbg.App.Api = dbg.tabs
-	dbg.commandReg = commands.NewCommandRegistry()
-	if err := dbg.InitB(); err != nil {
-		dbg.Close()
-		return nil, err
-	}
-	dbg.tabs.apps = []*DebuggerApp{dbg}
-	return dbg, nil
 }
 
 // GDB returns the owned debugger session for external APIs (e.g. MCP).
@@ -140,21 +119,6 @@ func (a *DebuggerApp) enableFileLog(path string) error {
 	return nil
 }
 
-// Close ends the whole program: every tab, then the terminal.
-func (a *DebuggerApp) Close() {
-	if a.tabs != nil {
-		for _, t := range append([]*DebuggerApp(nil), a.tabs.apps...) {
-			if t != a {
-				t.closeTab()
-			}
-		}
-	}
-	a.closeTab()
-	if a.App != nil {
-		a.App.Close()
-	}
-}
-
 // closeTab tears down this tab's session; the shared terminal stays up.
 func (a *DebuggerApp) closeTab() {
 	if a.closed {
@@ -164,9 +128,6 @@ func (a *DebuggerApp) closeTab() {
 	a.closeExternalInferiorHold()
 	a.lua.closeAll()
 	a.DebugSession.close(a)
-	if !a.child {
-		a.saveCmdlineHistoryOnQuit()
-	}
 	a.serial.Close()
 	a.children.KillAll()
 	if a.execClient != nil {

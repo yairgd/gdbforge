@@ -27,7 +27,7 @@ func newGdbLeafApp() *DebuggerApp {
 		DebugSession: DebugSession{gdbWidget: gdb},
 		builtins:     map[string]termforge.NodeWidget{"other": other},
 	}
-	initLayoutShell(a, tab)
+	initLayoutShell(a, tab.Layout().(*termforge.TileLayout))
 	a.Layout().FocusWidget(gdb)
 	a.Layout().SetLeafMark(leafMarkCode, a.Layout().FindLeaf(func(w termforge.Widget) bool { return w == code }))
 	a.Layout().SetLeafMark(leafMarkGDB, a.Layout().FindLeaf(func(w termforge.Widget) bool { return w == gdb }))

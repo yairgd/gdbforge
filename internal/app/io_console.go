@@ -112,7 +112,7 @@ func (a *DebuggerApp) wireSerialConsole() error {
 	if a.outputWidget != nil {
 		a.outputWidget.AppendHostLine("serial: console on " + a.serial.Device() + " (IO pane)")
 	}
-	if a.App != nil {
+	if a.appShell != nil {
 		a.RequestFrame()
 	}
 	return nil

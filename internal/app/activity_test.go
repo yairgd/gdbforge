@@ -7,7 +7,6 @@ import (
 	tcell "github.com/gdamore/tcell/v2"
 
 	"github.com/yairgd/gdbforge/internal/gdbforge/debugstate"
-	"github.com/yairgd/termforge"
 )
 
 func TestActivitySnapForCtrlC(t *testing.T) {
@@ -91,7 +90,7 @@ func TestCtrlZCancelsLuaWhenInferiorIdle(t *testing.T) {
 }
 
 func TestCtrlZPrefersInferiorOverLua(t *testing.T) {
-	a := &DebuggerApp{App: &termforge.App{}}
+	a := &DebuggerApp{appShell: fakeAppShell{}}
 	a.lua.host = a
 	a.debug = debugstate.New(nil)
 	a.debug.SetInferiorRunning(true)
