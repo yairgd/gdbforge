@@ -65,7 +65,8 @@ func NewGDBClientOpts(gdbPath string, gdbArgs []string, opts ClientOptions) (*GD
 		return nil, fmt.Errorf("cannot find debugger %q: %w", gdbPath, err)
 	}
 
-	cli, err := ptyx.Start(argv, ptyx.Options{})
+	// Tall until the widget resizes: ~/.gdbinit runs before -iex, so its output would hit the pager.
+	cli, err := ptyx.Start(argv, ptyx.Options{Rows: 10000})
 	if err != nil {
 		return nil, err
 	}
