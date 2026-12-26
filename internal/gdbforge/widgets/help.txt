@@ -96,6 +96,7 @@ Layout:
     :layout panels     Code|GDB left; IO + Threads|Callstack over BP
     :layout default    six-pane workspace
     :layout classic    full-width Code over GDB
+    :layout inferiors  wide plus the Inferiors pane (GDB, several processes)
     :layout wide asm   Layout plus Assembly split (classic/wide/panels: right;
                        default: below Code)
     :layout            re-apply wide

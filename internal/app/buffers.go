@@ -527,7 +527,10 @@ func (c *bufferCtl) clearAll() {
 // --- Host adapters (FileListHost / command trie need *DebuggerApp methods) ---
 
 // OnBuffer switches to an existing builtin or open file buffer (:b name).
-func (a *DebuggerApp) OnBuffer(args ...any) { a.bufs.onBuffer(joinCmdArgs(args)) }
+func (a *DebuggerApp) OnBuffer(args ...any) {
+	a.bufs.onBuffer(joinCmdArgs(args))
+	a.debugInfo.scheduleInferiors()
+}
 
 // OnEdit opens the project file list (:edit) or a source file (:edit name).
 func (a *DebuggerApp) OnEdit(args ...any) { a.bufs.onEdit(joinCmdArgs(args)) }

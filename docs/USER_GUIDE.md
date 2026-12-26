@@ -87,7 +87,7 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 
 - `:help` — open this manual (same as `:b help`)
 - `:b <name>` — switch builtin or already-open file buffer
-- `:b help|about|gdb|output|breakpoint|threads|callstack|logger|exec|asm`
+- `:b help|about|gdb|output|breakpoint|threads|callstack|inferiors|logger|exec|asm`
 - `:edit` — project source file picker
 - `:edit <file>` — open that source in a CodeWidget
 - `:e` — unique prefix of `:edit`
@@ -100,6 +100,7 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 - `:layout panels` — Code|GDB left; IO + Threads|Callstack over Breakpoints
 - `:layout default` — six-pane workspace
 - `:layout classic` — full-width Code over GDB
+- `:layout inferiors` — `wide` plus the Inferiors pane ([several processes](MULTI_PROCESS.md))
 - `:layout <name> asm` — same layout with an Assembly split (classic/wide/panels)
 - `:layout` — re-apply wide
 - `:vs` / `:split` — vertical / horizontal split
@@ -200,6 +201,13 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 - j/k Up/Down Enter click-release — select frame (`-stack-select-frame`), show source (or not-available placeholder); no CLI frame dump
 - Space — toggle breakpoint at selected frame location
 - Green row: frame 0 only, when it matches stop PC (━━▶)
+
+**Inferiors (`:b inferiors`, `:layout inferiors`, GDB only)**
+
+- One row per process: ID, PID, executable, state, location; `>` marks GDB's current one
+- j/k Up/Down wheel move; Enter or click switches to that process (refused while running)
+- `r` or double-click — restart that process (kill, then run)
+- Guide: [Debugging several processes](MULTI_PROCESS.md)
 
 **IO console (`:b io`, alias `:b output`)**
 

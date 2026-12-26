@@ -60,6 +60,19 @@ type ThreadActivateMsg struct {
 
 func (ThreadActivateMsg) Type() string { return "ThreadActivateMsg" }
 
+type InferiorActivateMsg struct {
+	Inferior models.InferiorInfo
+}
+
+func (InferiorActivateMsg) Type() string { return "InferiorActivateMsg" }
+
+// InferiorRestartMsg asks to kill (if alive) and run one inferior again.
+type InferiorRestartMsg struct {
+	Inferior models.InferiorInfo
+}
+
+func (InferiorRestartMsg) Type() string { return "InferiorRestartMsg" }
+
 type CallStackActivateMsg struct {
 	Frame     models.StackFrame
 	FocusCode bool

@@ -8,6 +8,7 @@ import (
 
 // dlvHost is the narrow surface dlvCtl needs from the composition root.
 type dlvHost interface {
+	DeadInferior() bool
 	RequestFrame()
 	DebugInfoSelectedLevel() int
 	ScheduleDebugInfoRefresh()

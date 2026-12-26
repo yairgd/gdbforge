@@ -1,0 +1,186 @@
+---
+title: Debugging several processes
+description: Debug forked processes or several programs in one GDB session with GDB inferiors and the gdbforge Inferiors pane.
+---
+
+# Debugging several processes (GDB inferiors)
+
+GDB calls each process it debugs an **inferior**. One GDB session can hold several of them: the
+children of a `fork()`, or separate programs you add yourself. gdbforge shows them in the
+**Inferiors** pane.
+
+This works with the GDB backend only. Under Delve and Python the pane shows "no inferiors".
+
+## The Inferiors pane
+
+gdbforge starts in the usual `wide` layout. Ask for the pane:
+
+```
+:layout inferiors      wide, plus Inferiors on top of the right-hand column
+:b inferiors           show the list in the focused pane
+:layout wide           go back
+```
+
+```
+  ID  PID    Executable   State     Location
+  1   14446  controller   stopped   node.c:8
+> 2   14449  worker       stopped   node.c:8
+  3   -      worker       not run   -
+  4   -      worker       exited 3  -
+```
+
+- `>` marks GDB's current inferior. After a breakpoint it is the process that hit it.
+- `j` / `k`, arrows and the wheel only move the selection.
+- **Enter** or a click switches to that process: Code, Threads and Call Stack follow. Nothing resumes.
+- **`r`** or a double-click restarts that process: it is killed if alive, then run again with its
+  own `args`. It runs until a breakpoint, so set one first if you want it to stop. With
+  `schedule-multiple on`, the other processes resume too.
+- A process that has not started, or has exited, has nothing to show, so those panes are cleared.
+- While the program runs, switching and restarting are refused. Press Ctrl-C first.
+
+The list is queried only while the pane is visible, so stepping costs nothing extra without it.
+
+## The GDB commands
+
+| Command | What it does |
+|---------|--------------|
+| `info inferiors` | List inferiors; `*` marks the current one |
+| `inferior N` | Switch to inferior N |
+| `add-inferior -exec ./prog` | Add another program (not started) |
+| `add-inferior -copies 2 -exec ./prog` | Add two more copies of one program |
+| `remove-inferiors N` | Remove an inferior that is not running |
+| `kill inferiors N` | Kill that process |
+| `detach inferiors N` | Let that process run on without GDB |
+| `file ./prog`, `set args …` | Apply to the **current** inferior |
+| `set detach-on-fork off` | Keep debugging both parent and child after `fork()` |
+| `set follow-fork-mode child` | Make GDB follow the child (default `parent`) |
+| `set follow-exec-mode new` | Give an `exec()` its own inferior |
+| `catch fork` | Stop when the program forks |
+| `set schedule-multiple on` | `continue` resumes all processes, not just the current one |
+| `set scheduler-locking step` | `step` / `next` run only the current thread |
+
+gdbforge never changes these settings for you.
+
+## Example 1: one program that forks
+
+[`examples/multi_inferior/fork.c`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/fork.c)
+is a parent that forks two workers. By default GDB stays with the parent and the children run
+free. To keep them:
+
+```bash
+cd examples/multi_inferior
+./build.sh
+gdbforge ./fork
+```
+
+```
+:layout inferiors
+```
+
+Then in the GDB console:
+
+```
+set detach-on-fork off
+set schedule-multiple on
+break step_once
+run
+continue
+```
+
+Each `fork()` adds a row. `step_once` is shared code, so the one breakpoint stops whichever
+process reaches it first, and all the others stop with it.
+
+## Example 2: several programs in one session
+
+This script adds a second program, starts both, and only then lets them run together. It is
+[`demo.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/demo.gdb):
+
+```
+set confirm off
+
+file ./worker
+set args w1
+
+add-inferior -exec ./controller
+inferior 2
+set args ctl
+
+break step_once
+
+inferior 1
+start
+inferior 2
+start
+
+set schedule-multiple on
+continue
+```
+
+Run it from the example directory:
+
+```bash
+gdbforge
+```
+
+```
+:layout inferiors
+source demo.gdb        (in the GDB console)
+```
+
+Why this order:
+
+- `file` and `set args` belong to the current inferior, so set them before and after switching.
+- `start` leaves each process stopped at `main`.
+- Turn `schedule-multiple` on **after** the processes have started. With it on earlier, starting
+  one process also resumes the ones already stopped.
+- If one program waits a limited time for another, start the other one first.
+
+For three copies of one program, each with its own input:
+
+```
+add-inferior -copies 2 -exec ./prog
+inferior 1
+set args < input1.txt
+inferior 2
+set args < input2.txt
+```
+
+## When a process stops or exits
+
+- gdbforge uses GDB's **all-stop** mode: a stop in one process stops them all. Non-stop mode is
+  not supported.
+- When one of several processes exits, the session goes on and breakpoints stay.
+- GDB keeps the exited inferior selected, and `continue` then answers "The program is not being
+  run". Select a live process (Enter in the pane, or `inferior N`), then continue.
+
+## Stepping
+
+| Settings | `step` / `next` | Note |
+|----------|-----------------|------|
+| `schedule-multiple off` (GDB default) | Only the current process runs, with all its threads | A `next` that waits for another process hangs until Ctrl-C |
+| `schedule-multiple on` | Every process runs while you step | A breakpoint elsewhere interrupts the `next` |
+| `schedule-multiple on` + `scheduler-locking step` | Only the current thread runs | `continue`, `finish` and `until` still run everything; a `next` that waits for another thread or process hangs until Ctrl-C |
+
+## Program input and output
+
+- The first program, and processes it forks, use the **IO pane**.
+- A program added with `add-inferior` writes to the **GDB console** instead. To move it, redirect
+  it (`set args > out.log`) or give that inferior its own terminal (`set inferior-tty /dev/pts/N`,
+  with the path printed by `tty` in that terminal).
+
+## Scripts and line editing
+
+Do not put `interpreter-exec mi "…"` in a script you `source` from the console: GDB then leaves
+line editing off, and Up/Down print `^[[A`. Call MI from Python instead:
+
+```
+python gdb.execute_mi("-enable-frame-filters")
+```
+
+`set editing on` repairs a session where this already happened.
+
+## Limits
+
+- The Breakpoints pane shows one location for a breakpoint that has several (one per process).
+  `info breakpoints` lists them all.
+- Up/Down in the GDB console do nothing while the program runs: GDB is not reading a command then.

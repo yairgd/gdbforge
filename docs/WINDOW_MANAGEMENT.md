@@ -300,6 +300,7 @@ What happens:
 | **`panels`** (startup) | Left Code/GDB **2/3**; right IO **1/2**; bottom half = (Threads \| Callstack) **2/3** over Breakpoints **1/3** |
 | **`default`** | Left Code/GDB **2/3**; right IO / Breakpoints / Threads / Call stack (`DefaultLayoutRatios`) |
 | **`classic`** | Full-width Code over GDB (original cgdb) |
+| **`inferiors`** | `wide` with an Inferiors pane on top of the right-hand column ([several processes](MULTI_PROCESS.md)) |
 
 Per-layout normal-mode key policy is registered in `internal/app/layout_behavior.go` (not in termforge Tab).
 
@@ -404,7 +405,7 @@ Planned flow details: see [INPUT.md](INPUT.md#vim-like-command-system) and [ARCH
 
 ## Buffer command
 
-**Implemented today:** Vim-like `:b name` switches among builtins (`help`, `about`, `logger`, `gdb`, `breakpoint`, `threads`, `callstack`, `output`, `exec`, `asm`) and open file CodeWidgets; `:edit` / `:edit file` opens the project picker or a per-file source buffer (`:e` is the unique prefix). Workspace trees: `:layout default|panels|classic|wide` with optional `asm` (`internal/gdbforge/layout`).
+**Implemented today:** Vim-like `:b name` switches among builtins (`help`, `about`, `logger`, `gdb`, `breakpoint`, `threads`, `callstack`, `inferiors`, `output`, `exec`, `asm`) and open file CodeWidgets; `:edit` / `:edit file` opens the project picker or a per-file source buffer (`:e` is the unique prefix). Workspace trees: `:layout default|panels|classic|wide|inferiors` with optional `asm` (`internal/gdbforge/layout`).
 
 The layout **`"gdb"` leaf is a fixed slot**: `:b` / `:edit` / `:help` / `:!` / Ctrl-O refuse to replace `GDBWidget` there. Focus another pane first to open a different view. `:b gdb` / `i` still focus (and restore) GDB on that leaf.
 

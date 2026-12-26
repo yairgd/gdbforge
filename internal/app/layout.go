@@ -8,7 +8,7 @@ import (
 	"github.com/yairgd/termforge"
 )
 
-// OnLayout applies a named workspace layout (:layout panels|default|classic|wide).
+// OnLayout applies a named workspace layout (:layout panels|default|classic|wide|inferiors).
 // With no name, re-applies the wide (startup).
 //
 // :layout <name> asm attaches Assembly to that workspace:
@@ -31,6 +31,7 @@ func (a *DebuggerApp) OnLayout(args ...any) {
 	if withAsm {
 		a.attachAsmForLayout(name)
 	}
+	a.debugInfo.scheduleInferiors()
 }
 
 func isAsmLayoutType(s string) bool {
@@ -107,7 +108,7 @@ func (a *DebuggerApp) layoutCodeWidget() *widgets.CodeWidget {
 }
 
 func (a *DebuggerApp) registerLayouts() {
-	for _, name := range []string{layout.Wide, layout.Panels, layout.Default, layout.Classic} {
+	for _, name := range []string{layout.Wide, layout.Panels, layout.Default, layout.Classic, layout.Inferiors} {
 		a.State().RegisterLayout(name)
 	}
 	a.State().SetCurrentLayout(layout.Wide)
@@ -121,6 +122,7 @@ func (a *DebuggerApp) debugPanes(code termforge.NodeWidget) layout.Panes {
 		Breakpoints: a.bpWidget,
 		Threads:     a.debugInfo.ThreadWidget(),
 		Callstack:   a.debugInfo.CallStackWidget(),
+		Inferiors:   a.debugInfo.InferiorWidget(),
 	}
 }
 

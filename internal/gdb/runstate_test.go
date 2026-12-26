@@ -127,3 +127,21 @@ func TestRunTrackerConnectedIsStoppedAndSeedRecoversDisconnected(t *testing.T) {
 		t.Fatalf("FillLocation: %+v", s)
 	}
 }
+
+func TestRunTrackerOneOfTwoProcessesExits(t *testing.T) {
+	tr := &RunTracker{change: make(chan struct{})}
+	tr.Feed("=thread-group-started,id=\"i1\",pid=\"10\"\n=thread-group-started,id=\"i2\",pid=\"20\"\n*running,thread-id=\"1\"\n")
+	seq := tr.Seq()
+	tr.Feed("=thread-group-exited,id=\"i2\",exit-code=\"0\"\n")
+	if tr.State() != "running" || tr.Seq() != seq {
+		t.Fatalf("group exit with another alive: state=%q seq=%d", tr.State(), tr.Seq())
+	}
+	tr.Feed("*stopped,reason=\"exited-normally\"\n")
+	if state, s := tr.Snapshot(); state != "stopped" || s.Reason != "exited-normally" {
+		t.Fatalf("state=%q stop=%+v", state, s)
+	}
+	tr.Feed("*running,thread-id=\"all\"\n=thread-group-exited,id=\"i1\"\n*stopped,reason=\"exited-normally\"\n")
+	if tr.State() != "disconnected" {
+		t.Fatalf("last exit: state=%q", tr.State())
+	}
+}

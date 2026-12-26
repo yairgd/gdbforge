@@ -29,7 +29,7 @@ type StopInfo struct {
 }
 
 // RunTracker follows the target's run state from GDB/MI async records (*running, *stopped,
-// =thread-group-exited) on its own PTY subscription, so it does not depend on the UI thread
+// =thread-group-started/exited) on its own PTY subscription, so it does not depend on the UI thread
 // or on prompts. The state is GDB's view: monitor commands that halt or resume the target
 // behind GDB's back emit no record and are not seen.
 type RunTracker struct {
@@ -38,7 +38,8 @@ type RunTracker struct {
 	seq    uint64 // counts stops, so a waiter can ask for "a stop after X"
 	stop   StopInfo
 	buf    string
-	change chan struct{} // closed and replaced on every change
+	live   map[string]bool // thread groups seen to start and not yet exit
+	change chan struct{}   // closed and replaced on every change
 	cancel func()
 }
 
@@ -196,7 +197,7 @@ func (t *RunTracker) lineLocked(l string) {
 		t.stop = s
 		t.seq++
 		t.state = StateStoppedName
-		if strings.HasPrefix(s.Reason, "exited") {
+		if strings.HasPrefix(s.Reason, "exited") && len(t.live) == 0 {
 			t.state = StateDisconnectedName
 		}
 		t.notifyLocked()
@@ -206,7 +207,17 @@ func (t *RunTracker) lineLocked(l string) {
 			t.state, t.stop = StateStoppedName, StopInfo{}
 			t.notifyLocked()
 		}
-	case strings.HasPrefix(l, "=thread-group-exited"), strings.HasPrefix(l, "^exit"):
+	case strings.HasPrefix(l, "=thread-group-started"):
+		if t.live == nil {
+			t.live = map[string]bool{}
+		}
+		t.live[ExtractMIField(l, "id")] = true
+	case strings.HasPrefix(l, "=thread-group-exited"):
+		delete(t.live, ExtractMIField(l, "id"))
+		if len(t.live) == 0 {
+			t.disconnectLocked("exited")
+		}
+	case strings.HasPrefix(l, "^exit"):
 		t.disconnectLocked("exited")
 	}
 }

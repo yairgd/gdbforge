@@ -44,6 +44,8 @@ type consoleHost interface {
 	// (CLI frame/f/up/down) — already on the UI thread.
 	onGdbFrameSelected(fr debugger.FrameInfo)
 	clearDebugInfoPanes()
+	noteInferiors(upd debugger.ConsoleUpdate)
+	InferiorsVisible() bool
 	PublishBreakpointsChanged()
 	SelectedFrameLevel() int
 	NoteStackNavGDB()
@@ -73,6 +75,9 @@ type consoleCtl struct {
 	bridgeGen atomic.Uint64
 	// cliWireGen invalidates CLI WireTTY OnExit after deliberate PTY teardown.
 	cliWireGen atomic.Uint64
+	// targetRunning is GDB's run state, also after a resume typed in the console. Only for
+	// dropping arrow keys: InferiorRunning decides whether a command interrupts first.
+	targetRunning bool
 	// dlvLine accumulates Delve CLI input for run/stack side effects (Enter submits).
 	dlvLine dlvLineTap
 }
@@ -421,6 +426,8 @@ func (c *consoleCtl) applyStopAndPromptSideEffects(upd debugger.ConsoleUpdate) {
 	if inferiorExited {
 		h.clearDebugInfoPanes()
 	}
+	c.targetRunning = upd.TargetRunning
+	h.noteInferiors(upd)
 	h.TriggerPendingDebugInfoIfReady(promptReady)
 	h.TriggerPendingStackRefreshIfReady(promptReady)
 	kgdb := h.Debug() != nil && h.Debug().KgdbMode()
@@ -451,7 +458,8 @@ func (c *consoleCtl) applyStopAndPromptSideEffects(upd debugger.ConsoleUpdate) {
 			h.Debug().SetInferiorRunning(true)
 		case stopped != nil || inferiorExited:
 			h.Debug().SetInferiorRunning(false)
-		case promptReady && !dlvCLI:
+		case promptReady && !dlvCLI && !(upd.TargetRunning && h.InferiorsVisible()):
+			// (the Inferiors pane queries while the target runs; their prompt is not a stop)
 			// GDB MI/CLI: prompt means ready for commands. Delve reprints (dlv)
 			// immediately after continue while the target is still running.
 			h.Debug().SetInferiorRunning(false)

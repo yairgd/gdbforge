@@ -393,7 +393,7 @@ func (c *GDBClient) Close() {
 		c.CLI = nil
 	}
 	if c.TTY != nil {
+		// Not cleared: a background refresh may still query, and a closed TTY just returns errors.
 		c.TTY.Close()
-		c.TTY = nil
 	}
 }

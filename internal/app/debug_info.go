@@ -36,24 +36,34 @@ type debugInfoHost interface {
 	LogError(area, msg string)
 	ApplyDebugInfoUI(stackOnly bool)
 	FocusCode()
+	InferiorsVisible() bool
+	ClearInferiorViews()
 }
 
 // debugInfoCtl owns the Threads / Call Stack domain: shared models, their
 // views, the coalesced background refresh, and row activation.
 // DebuggerApp wires it; the ctl owns the domain.
 type debugInfoCtl struct {
-	host     debugInfoHost
-	threads  *models.ThreadList
-	stack    *models.CallStack
-	threadW  *widgets.ThreadWidget
-	stackW   *widgets.CallStackWidget
-	coalesce termforge.CoalesceRunner
+	host      debugInfoHost
+	threads   *models.ThreadList
+	stack     *models.CallStack
+	threadW   *widgets.ThreadWidget
+	stackW    *widgets.CallStackWidget
+	inferiorW *widgets.InferiorWidget
+	coalesce  termforge.CoalesceRunner
+
+	inferiorRun termforge.CoalesceRunner
+	currentID   int  // current inferior at the last refresh
+	deadCurrent bool // it has no process (not run / exited); UI thread only
 }
 
 func (c *debugInfoCtl) Register(bus *platform.EventBus) {
 	platform.Subscribe(bus, c.onUIMsg)
 	platform.Subscribe(bus, c.onThreadActivate)
 	platform.Subscribe(bus, c.onCallStackActivate)
+	platform.Subscribe(bus, c.onInferiors)
+	platform.Subscribe(bus, c.onInferiorActivate)
+	platform.Subscribe(bus, c.onInferiorRestart)
 }
 
 func (c *debugInfoCtl) onThreadActivate(msg events.ThreadActivateMsg) {
@@ -88,6 +98,9 @@ func (c *debugInfoCtl) ThreadWidget() *widgets.ThreadWidget { return c.threadW }
 
 // CallStackWidget returns the Call Stack view.
 func (c *debugInfoCtl) CallStackWidget() *widgets.CallStackWidget { return c.stackW }
+
+// InferiorWidget returns the Inferiors view.
+func (c *debugInfoCtl) InferiorWidget() *widgets.InferiorWidget { return c.inferiorW }
 
 // syncThreadViews pushes the shared ThreadList to the Threads view.
 func (c *debugInfoCtl) syncThreadViews() {

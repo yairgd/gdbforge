@@ -41,6 +41,12 @@ type Backend interface {
 	// BreakRefreshImmediate is true when applyBreakIntent should call onBreakpointsChanged now (GDB).
 	BreakRefreshImmediate() bool
 
+	// ListInferiors is false when the backend has no inferiors (GDB only).
+	ListInferiors(ctx context.Context, q Querier) ([]models.InferiorInfo, bool)
+	SelectInferior(env CommandEnv, num int)
+	// RestartInferior runs inferior num from the start, killing its process first when alive.
+	RestartInferior(env CommandEnv, num int, alive bool)
+
 	FetchBreakpoints(ctx context.Context, q Querier) ([]models.BreakInfo, bool)
 	RefreshThreadsAndStack(ctx context.Context, q Querier, log LogFn) (threads []models.ThreadInfo, frames []models.StackFrame, threadsOK, stackOK bool)
 

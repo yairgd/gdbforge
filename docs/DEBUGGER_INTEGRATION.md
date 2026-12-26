@@ -179,6 +179,7 @@ Controllers **merge snapshots** into `models.*` lists and paint widgets. The sto
 | `SelectFrame` / `SelectThread` | Call stack / thread pane navigation |
 | `Exec` / `ExecUI` | `-exec-*` or Delve CLI equivalents |
 | `FetchStackList` / `RefreshThreadsAndStack` / `FetchBreakpoints` | Pane refresh queries |
+| `ListInferiors` / `SelectInferior` | [Inferiors pane](MULTI_PROCESS.md) (GDB only; `-list-thread-groups`, `$_inferior`) |
 | `PushConsoleOutput` | PTY chunk → `debugger.ConsoleUpdate` |
 
 **Capability flags** (replace scattered `isDLV()` routing):

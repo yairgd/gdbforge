@@ -24,6 +24,7 @@ type ConsoleUpdate struct {
 	// TargetRunning is GDB's persistent run state (see gdb.MiUpdate.Running); false for Delve.
 	TargetRunning      bool
 	BreakpointsChanged bool
+	InferiorsChanged   bool // see gdb.MiUpdate
 	FrameSelected      *FrameInfo
 }
 
@@ -40,6 +41,7 @@ func FromGDBUpdate(u gdb.MiUpdate) ConsoleUpdate {
 		State:              u.State,
 		TargetRunning:      u.Running,
 		BreakpointsChanged: u.BreakpointsChanged,
+		InferiorsChanged:   u.InferiorsChanged,
 		FrameSelected:      fr,
 	}
 }

@@ -148,6 +148,12 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 	s.debugInfo.stackW.SetAppState(s.debug)
 	a.registerBuiltin("callstack", s.debugInfo.stackW)
 
+	s.debugInfo.inferiorW = widgets.NewInferiorWidget()
+	s.debugInfo.inferiorW.Ctx = a.ctx
+	s.debugInfo.inferiorW.SetClipboard(a.ClipboardIO())
+	s.debugInfo.inferiorW.SetAppState(s.debug)
+	a.registerBuiltin("inferiors", s.debugInfo.inferiorW)
+
 	s.fileListWidget = widgets.NewFileListWidget()
 	s.fileListWidget.Ctx = a.ctx
 	s.fileListWidget.SetClipboard(a.ClipboardIO())

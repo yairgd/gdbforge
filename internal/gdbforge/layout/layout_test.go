@@ -22,6 +22,7 @@ func stubPanes() Panes {
 	return Panes{
 		Code: mk("code"), GDB: mk("gdb"), Output: mk("out"),
 		Breakpoints: mk("bp"), Threads: mk("th"), Callstack: mk("cs"),
+		Inferiors: mk("inf"),
 	}
 }
 
@@ -170,6 +171,46 @@ func TestBuildWideStructure(t *testing.T) {
 	leaves := termforge.CollectLeaves(root)
 	if len(leaves) != 6 {
 		t.Fatalf("leaves=%d want 6", len(leaves))
+	}
+}
+
+func TestBuildInferiorsStructure(t *testing.T) {
+	panes := stubPanes()
+	tree := BuildInferiors(panes)
+	root := tree.Root()
+	split := func(n *termforge.Node, dir termforge.SplitDir, ratio float64) {
+		t.Helper()
+		if n == nil || n.Type != termforge.NodeSplit || n.Dir != dir {
+			t.Fatalf("expected split dir=%v, got %+v", dir, n)
+		}
+		if math.Abs(n.Ratio-ratio) > 1e-9 {
+			t.Fatalf("ratio=%v want %v", n.Ratio, ratio)
+		}
+	}
+	leaf := func(n *termforge.Node, w termforge.NodeWidget) {
+		t.Helper()
+		if n == nil || n.Type != termforge.NodeLeaf || n.Widget != w {
+			t.Fatalf("expected leaf %v, got %+v", w.(*stubPane).id, n)
+		}
+	}
+	split(root, termforge.Horizontal, wideTopRatio)
+	split(root.First, termforge.Vertical, wideCodeRatio)
+	leaf(root.First.First, panes.Code)
+	leaf(root.First.Second, panes.Output)
+	bottom := root.Second
+	split(bottom, termforge.Vertical, wideGdbRatio)
+	leaf(bottom.First, panes.GDB)
+	side := bottom.Second
+	split(side, termforge.Horizontal, inferiorsPaneRatio)
+	leaf(side.First, panes.Inferiors)
+	rest := side.Second
+	split(rest, termforge.Horizontal, inferiorsThreadRatio)
+	leaf(rest.Second, panes.Breakpoints)
+	split(rest.First, termforge.Vertical, wideThreadsRatio)
+	leaf(rest.First.First, panes.Threads)
+	leaf(rest.First.Second, panes.Callstack)
+	if n := len(termforge.CollectLeaves(root)); n != 7 {
+		t.Fatalf("leaves=%d want 7", n)
 	}
 }
 

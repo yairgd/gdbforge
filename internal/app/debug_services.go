@@ -62,9 +62,32 @@ func (c *luaCtl) stopState(ctx context.Context) (stopInfo, error) {
 	return si, err
 }
 
-// stoppedQuery checks the target is stopped and returns the session to query. With GDB the
-// run state comes from the MI tracker and the queries wait for their own reply.
+// stoppedQuery is runStateQuery, refused when the current inferior has no process.
 func (c *luaCtl) stoppedQuery(ctx context.Context) (queryFn, longFn func(string) (string, error), isDLV bool, err error) {
+	queryFn, longFn, isDLV, err = c.runStateQuery(ctx)
+	b := c.host.Backend()
+	if err != nil || isDLV || b == nil {
+		return queryFn, longFn, isDLV, err
+	}
+	// An exited or not-started inferior still answers some queries with static values.
+	if items, ok := b.ListInferiors(ctx, queryFunc(queryFn)); ok {
+		for _, it := range items {
+			if it.Current && it.ThreadID == "" {
+				return nil, nil, false, fmt.Errorf("inferior %d has no process (%s)", it.ID, it.State)
+			}
+		}
+	}
+	return queryFn, longFn, isDLV, nil
+}
+
+// queryFunc adapts a query function to backend.Querier.
+type queryFunc func(string) (string, error)
+
+func (f queryFunc) Query(_ context.Context, cmd string) (string, error) { return f(cmd) }
+
+// runStateQuery checks the target is stopped and returns the session to query. With GDB the
+// run state comes from the MI tracker and the queries wait for their own reply.
+func (c *luaCtl) runStateQuery(ctx context.Context) (queryFn, longFn func(string) (string, error), isDLV bool, err error) {
 	m := c.host.GdbMcp()
 	if b := c.host.Backend(); b != nil && b.Kind() != backend.GDB {
 		isDLV = true

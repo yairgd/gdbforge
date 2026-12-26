@@ -18,7 +18,7 @@ const (
 // the right of Code (vs below Code).
 func AsmSplitRight(name string) bool {
 	switch name {
-	case Classic, Wide, Panels:
+	case Classic, Wide, Panels, Inferiors:
 		return true
 	default:
 		return false
@@ -34,6 +34,7 @@ type Panes struct {
 	Breakpoints termforge.NodeWidget
 	Threads     termforge.NodeWidget
 	Callstack   termforge.NodeWidget
+	Inferiors   termforge.NodeWidget
 }
 
 func clampRatio(r float64) float64 {

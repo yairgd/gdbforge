@@ -32,6 +32,7 @@ type asmRefreshMsg struct {
 // asmHost is the narrow surface asmCtl needs from the composition root.
 // DebuggerApp implements it; asmCtl must not depend on *DebuggerApp.
 type asmHost interface {
+	DeadInferior() bool
 	Backend() backend.Backend
 	GdbMcp() *mcp.GdbMcpService
 	Screen() tcell.Screen
@@ -319,7 +320,7 @@ func (c *asmCtl) queryAssembly(center string, rows int, resetToPC bool, funcHint
 
 func (c *asmCtl) applyRefresh(msg asmRefreshMsg) {
 	h := c.host
-	if c.widget == nil {
+	if c.widget == nil || (h != nil && h.DeadInferior()) {
 		return
 	}
 	// Keep preamble in sync even when disasm fails (otherwise ?? keeps old file lines).

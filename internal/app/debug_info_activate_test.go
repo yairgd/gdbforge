@@ -139,3 +139,6 @@ func TestActivateThreadKgdbUsesLegacyPath(t *testing.T) {
 		t.Fatalf("kgdb stack model unexpectedly changed: %+v", frames)
 	}
 }
+
+func (s *stubDebugInfoHost) InferiorsVisible() bool { return false }
+func (s *stubDebugInfoHost) ClearInferiorViews()    {}

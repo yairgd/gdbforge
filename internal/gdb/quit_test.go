@@ -55,6 +55,25 @@ func TestQuitGateObserveExit(t *testing.T) {
 	}
 }
 
+func TestQuitGateOneOfTwoProcessesExits(t *testing.T) {
+	st := NewGdbInputState()
+	var g QuitGate
+	feed := func(s string) { g.Observe(st.PushRaw(s + "\n")) }
+	feed(`=thread-group-started,id="i1",pid="10"`)
+	feed(`=thread-group-started,id="i2",pid="20"`)
+	// Separate reads, in GDB's order: group exit, then the stop.
+	feed(`=thread-group-exited,id="i2",exit-code="0"`)
+	feed(`*stopped,reason="exited-normally"`)
+	if !g.InferiorAlive() || g.InferiorPID() != "10" {
+		t.Fatalf("alive=%v pid=%q", g.InferiorAlive(), g.InferiorPID())
+	}
+	feed(`=thread-group-exited,id="i1",exit-code="0"`)
+	feed(`*stopped,reason="exited-normally"`)
+	if g.InferiorAlive() || g.InferiorPID() != "" {
+		t.Fatal("the last exit must end the session")
+	}
+}
+
 func TestIsQuitCmd(t *testing.T) {
 	if !IsQuitCmd("q") || !IsQuitCmd("Quit") || IsQuitCmd("break") {
 		t.Fatal("IsQuitCmd mismatch")

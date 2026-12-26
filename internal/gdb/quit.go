@@ -58,9 +58,15 @@ func (g *QuitGate) Observe(u MiUpdate) {
 	if u.Stopped != nil {
 		switch u.Stopped.Reason {
 		case "exited-normally", "exited", "exited-signalled":
-			g.alive = false
-			g.pid = ""
+			if u.LivePID == "" { // else another process is still being debugged
+				g.alive = false
+				g.pid = ""
+			}
 		}
+	}
+	// The remembered pid may be the process that just exited (Ctrl-Z signals it).
+	if g.alive && u.LivePID != "" {
+		g.pid = u.LivePID
 	}
 }
 

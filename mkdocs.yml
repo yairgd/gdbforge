@@ -61,6 +61,7 @@ nav:
       - STM32 and Zephyr firmware: STM32_DEBUG.md
       - Zynq MPSoC (Cortex-A53 / R5): MPSOC_DEBUG.md
       - Linux kernel and kgdb: KERNEL_KGDB.md
+      - Several processes (inferiors): MULTI_PROCESS.md
   - Scripting:
       - Lua API: LUA_API.md
       - Plugins: PLUGINS.md

@@ -131,6 +131,30 @@ type ThreadInfo struct {
 	Current bool
 }
 
+// InferiorState is the run state of one GDB inferior.
+type InferiorState string
+
+const (
+	InferiorNotRun  InferiorState = "not run"
+	InferiorRunning InferiorState = "running"
+	InferiorStopped InferiorState = "stopped"
+	InferiorExited  InferiorState = "exited"
+)
+
+// InferiorInfo is one row of the Inferiors pane (GDB "info inferiors").
+type InferiorInfo struct {
+	ID         int    // GDB inferior number: thread group "i2" is 2
+	PID        string // empty unless the process is alive
+	Executable string
+	State      InferiorState
+	ExitCode   string // as GDB reports it (=thread-group-exited); may be empty
+	ThreadID   string // global id of the first thread; empty when there is none
+	File       string // location of that thread's frame, when stopped
+	Line       int
+	Func       string
+	Current    bool // GDB's current inferior
+}
+
 // StackFrame is one row from -stack-list-frames / Delve stack.
 type StackFrame struct {
 	Level int

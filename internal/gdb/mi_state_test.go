@@ -242,3 +242,53 @@ func TestPushRawHidesDownloadStatusShowsLoadText(t *testing.T) {
 		}
 	}
 }
+
+func TestPushRawOneOfTwoProcessesExits(t *testing.T) {
+	st := NewGdbInputState()
+	u := st.PushRaw(`=thread-group-added,id="i2"` + "\n")
+	if !u.InferiorsChanged || u.InferiorExited || u.LivePID != "" {
+		t.Fatalf("added: %+v", u)
+	}
+	st.PushRaw(`=thread-group-started,id="i1",pid="10"` + "\n")
+	u = st.PushRaw(`=thread-group-started,id="i2",pid="20"` + "\n*running,thread-id=\"2\"\n")
+	if !u.InferiorsChanged || u.LivePID != "20" {
+		t.Fatalf("started: %+v", u)
+	}
+	u = st.PushRaw(`=thread-group-exited,id="i2",exit-code="03"` + "\n")
+	if u.InferiorExited || !u.InferiorsChanged || !u.Running || u.LivePID != "10" || !st.Alive() {
+		t.Fatalf("one of two: %+v", u)
+	}
+	if st.ExitCode(2) != "03" || st.ExitCode(1) != "" {
+		t.Fatalf("exit codes %q %q", st.ExitCode(2), st.ExitCode(1))
+	}
+	u = st.PushRaw(`=thread-group-exited,id="i1",exit-code="0"` + "\n")
+	if !u.InferiorExited || u.Running || u.LivePID != "" || st.Alive() {
+		t.Fatalf("last one: %+v", u)
+	}
+	st.PushRaw(`=thread-group-started,id="i2",pid="30"` + "\n")
+	if st.ExitCode(2) != "" {
+		t.Fatal("a restarted inferior has no exit code")
+	}
+	if u = st.PushRaw(`=thread-group-removed,id="i3"` + "\n"); !u.InferiorsChanged {
+		t.Fatal("removed")
+	}
+}
+
+// Some remote targets report no =thread-group-started: an exit still ends the session.
+func TestPushRawExitWithoutStarted(t *testing.T) {
+	u := NewGdbInputState().PushRaw(`=thread-group-exited,id="i1"` + "\n")
+	if !u.InferiorExited {
+		t.Fatalf("%+v", u)
+	}
+}
+
+func TestPushRawSwitchingToInferior(t *testing.T) {
+	st := NewGdbInputState()
+	u := st.PushRaw(`~"[Switching to inferior 2 [<null>] (/tmp/a)]\n"` + "\n")
+	if !u.InferiorsChanged || len(u.DisplayLines) != 1 {
+		t.Fatalf("%+v", u)
+	}
+	if u = st.PushRaw(`~"$1 = 2\n"` + "\n"); u.InferiorsChanged {
+		t.Fatal("other console text must not set InferiorsChanged")
+	}
+}

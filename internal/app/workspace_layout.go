@@ -40,6 +40,8 @@ func (w *LayoutShell) buildLayout(name string) *termforge.TileLayout {
 		return layout.BuildClassic(panes)
 	case layout.Wide:
 		return layout.BuildWide(panes)
+	case layout.Inferiors:
+		return layout.BuildInferiors(panes)
 	default:
 		return nil
 	}

@@ -29,6 +29,9 @@ func (a *DebuggerApp) withGlobalKeys(h termforge.KeyHandler) termforge.KeyHandle
 		if a.tryDropDlvRunningEnter(ev) {
 			return true
 		}
+		if a.tryDropRunningArrows(ev) {
+			return true
+		}
 		return h(ev)
 	}
 }
@@ -85,6 +88,16 @@ func (a *DebuggerApp) tryDropDlvRunningEnter(ev *tcell.EventKey) bool {
 		a.gdbWidget.AppendHostLine("target is running: `" + line + "` ignored (Ctrl-C to halt first)")
 	}
 	return running
+}
+
+// tryDropRunningArrows swallows Up/Down in the GDB console while the target runs: GDB
+// is not editing a line then, so the terminal only echoes "^[[A".
+func (a *DebuggerApp) tryDropRunningArrows(ev *tcell.EventKey) bool {
+	if ev.Key() != tcell.KeyUp && ev.Key() != tcell.KeyDown {
+		return false
+	}
+	return a.focusedIsGdb() && a.backend != nil && a.backend.Kind() == backend.GDB &&
+		a.console.targetRunning
 }
 
 // tryGlobalEOF handles Ctrl-D in any mode/focus via the Confirm facade.

@@ -180,6 +180,9 @@ func (c *dlvCtl) onCodeRefresh(msg codeRefreshMsg) {
 	if h == nil {
 		return
 	}
+	if h.DeadInferior() {
+		return
+	}
 	if msg.fromStop {
 		if msg.stopGen != c.codeNavGen {
 			h.RequestFrame()

@@ -145,7 +145,8 @@ Import rules for this repo: [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md)
 
 ## What you get
 
-- Named layouts (`:layout wide`, `panels`, `default`, `classic`) and splits (`:vs` / `:split`)
+- Named layouts (`:layout wide`, `panels`, `default`, `classic`, `inferiors`) and splits (`:vs` / `:split`)
+- [Several processes in one GDB session](docs/MULTI_PROCESS.md): forks or separate programs, listed in an Inferiors pane
 - Code (or startup logo), GDB/dlv console, IO, Threads, Call Stack, Breakpoints
 - In-app manual: `:help` or `:b help` (full text: [docs/USER_GUIDE.md](docs/USER_GUIDE.md))
 - Space to toggle breakpoints; YAML persist under `./.gdbforge/breakpoints.yaml`

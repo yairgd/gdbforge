@@ -51,6 +51,10 @@ func (a *DebuggerApp) onGdbStopped(stop *debugger.StopInfo) {
 	a.Debug().SetInferiorRunning(false)
 	needsRefresh := stop.NeedsUIRefresh()
 	if !needsRefresh {
+		if gb := a.gdbBackend(); gb != nil && gb.Input != nil && gb.Input.Alive() {
+			a.refreshAfterProcessExit()
+			return
+		}
 		// exited / kill — clear Threads + Call Stack (do not query stack).
 		a.clearDebugInfoPanes()
 		return
@@ -120,6 +124,16 @@ func (a *DebuggerApp) onGdbStopped(stop *debugger.StopInfo) {
 			}))
 		}
 	}()
+}
+
+// refreshAfterProcessExit handles an "exited" stop with other processes still alive:
+// breakpoints stay, Threads and Call Stack are queried again. GDB leaves the exited process
+// selected, so what showed its location is cleared first (the stack query will just fail).
+func (a *DebuggerApp) refreshAfterProcessExit() {
+	a.clearCodePane()
+	a.debugInfo.setStackFrames(nil)
+	a.debugInfo.syncCallStackViews()
+	a.dlv.armDebugInfoRefresh()
 }
 
 // updateCodeAfterStop moves ━━▶ to the stop location. Prefers *stopped frame;
@@ -294,6 +308,11 @@ func (a *DebuggerApp) syncCodeFromCallstack() {
 
 // ApplyDebugInfoUI syncs Threads / Call Stack views after a background refresh.
 func (a *DebuggerApp) ApplyDebugInfoUI(stackOnly bool) {
+	if a.DeadInferior() {
+		a.debugInfo.clearModels()
+		a.RequestFrame()
+		return
+	}
 	a.debugInfo.syncThreadViews()
 	a.debugInfo.syncCallStackViews()
 	if stackOnly {
