@@ -90,7 +90,57 @@ continue
 Each `fork()` adds a row. `step_once` is shared code, so the one breakpoint stops whichever
 process reaches it first, and all the others stop with it.
 
-## Example 2: several programs in one session
+## Example 2: a main process and one forked child
+
+[`examples/multi_inferior/forkpty.c`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/forkpty.c)
+calls `forkpty()`, which creates a pseudo-terminal and forks. The child runs `ls` with that
+terminal as its input and output; the main process reads the other end and prints it.
+
+Compile it (`./build.sh` does this too) and start gdbforge. `-lutil` provides `forkpty` on
+glibc older than 2.34:
+
+```bash
+cd examples/multi_inferior
+gcc -g -O0 forkpty.c -o forkpty -lutil
+gdbforge ./forkpty
+```
+
+```
+:layout inferiors
+```
+
+In the GDB console:
+
+```
+set detach-on-fork off        keep the child under GDB
+set schedule-multiple on      let both processes run
+catch exec                    stop when the child becomes ls
+break forkpty.c:22            the main process, after its first read
+run
+```
+
+1. The first stop is the `catch exec`, in the child. The pane has two rows, and row 2's
+   executable is now `ls`.
+2. `continue`. The main process reaches line 22 and `ls` runs to its end, in either order.
+3. If the stop is `ls` exiting, row 2 is still selected: switch to row 1 (Enter in the pane, or
+   `inferior 1`) and `continue` to reach line 22.
+4. The listing appears in the **IO pane** as the main process writes it. `continue` again for
+   the next chunk, or `delete` the breakpoints first to run to the end.
+
+Without `schedule-multiple on`, `run` seems to hang: the main process waits in `read()` for
+output from a child that GDB is holding stopped. Press Ctrl-C.
+
+To debug only the child, leave the two settings above alone and follow it instead:
+
+```
+set follow-fork-mode child
+catch exec
+run
+```
+
+GDB detaches from the main process, which keeps running and prints what `ls` sends.
+
+## Example 3: several programs in one session
 
 This script adds a second program, starts both, and only then lets them run together. It is
 [`demo.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/demo.gdb):
