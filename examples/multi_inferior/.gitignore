@@ -1,4 +1,6 @@
-fork
+main
 controller
 worker
+worker_a
+worker_b
 forkpty

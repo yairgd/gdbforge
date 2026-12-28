@@ -63,14 +63,15 @@ gdbforge never changes these settings for you.
 
 ## Example 1: one program that forks
 
-[`examples/multi_inferior/fork.c`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/fork.c)
-is a parent that forks two workers. By default GDB stays with the parent and the children run
-free. To keep them:
+[`examples/multi_inferior/main.c`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/main.c)
+forks twice, and each child calls `exec` on its own binary, `worker_a` or `worker_b` (both built
+from `node.c`). A plain `fork()` copies the program, so without the `exec` all three rows would
+read `main`. By default GDB stays with `main` and the children run free. To keep them:
 
 ```bash
 cd examples/multi_inferior
 ./build.sh
-gdbforge ./fork
+gdbforge ./main
 ```
 
 ```
@@ -87,8 +88,41 @@ run
 continue
 ```
 
-Each `fork()` adds a row. `step_once` is shared code, so the one breakpoint stops whichever
-process reaches it first, and all the others stop with it.
+Each `fork()` adds a row, and its Executable column changes from `main` to `worker_a` or
+`worker_b` at the `exec`. All three programs have a `step_once`, so the one breakpoint stops
+whichever process reaches it first, and all the others stop with it.
+
+### The same with a script
+
+[`fork.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/fork.gdb) does
+those steps and adds the commands you need afterwards. Build, then start gdbforge **from the
+example directory**, where the script looks for `./main` and `clean.gdb`:
+
+```bash
+cd examples/multi_inferior
+./build.sh
+gdbforge
+```
+
+Inside gdbforge, open the pane, then go to the GDB console and load the script:
+
+```
+:layout inferiors
+source fork.gdb        (in the GDB console)
+```
+
+It runs to the first `step_once`. From there, type these in the GDB console:
+
+| Command | What it does |
+|---------|--------------|
+| `cont-live` | Continue. If the current process has exited, switch to a live one first |
+| `rerun` | Kill every process, clean the list and start again |
+| `clean-inferiors` | Kill every process and clean the list, without starting |
+
+In the Inferiors pane, `j` / `k` move the selection and **Enter** switches Code, Threads and Call
+Stack to that process. To stop while everything is running, press Ctrl-C.
+
+Use `rerun` here rather than `r`: `r` leaves the old processes in the list.
 
 ## Example 2: a main process and one forked child
 
@@ -148,20 +182,27 @@ This script adds a second program, starts both, and only then lets them run toge
 ```
 set confirm off
 
+# Sourcing this again restarts from a clean list.
+source clean.gdb
+clean-inferiors
+
 file ./worker
 set args w1
 
 add-inferior -exec ./controller
-inferior 2
+inferior-last
 set args ctl
 
+# Both programs have step_once, so this breakpoint gets a location in each.
 break step_once
 
+# Start each process and leave it stopped at main.
 inferior 1
 start
-inferior 2
+inferior-last
 start
 
+# Only now: from here continue resumes every process.
 set schedule-multiple on
 continue
 ```
@@ -194,6 +235,26 @@ set args < input1.txt
 inferior 2
 set args < input2.txt
 ```
+
+## Starting over
+
+`run` (`r`) in the GDB console restarts only the **current** inferior. The other processes stay
+alive, the list keeps its rows, and the next `fork()` adds another one.
+
+[`examples/multi_inferior/clean.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/clean.gdb)
+adds a command that kills every process and leaves only inferior 1:
+
+```
+source clean.gdb
+clean-inferiors
+run
+```
+
+It removes programs added with `add-inferior` too. For such a session, source the script that
+set it up again instead of typing `run`; `demo.gdb` calls `clean-inferiors` itself.
+
+GDB never reuses an inferior number: after a cleanup the next one is 3, not 2. In a script that
+may run twice, use `inferior-last` (also in `clean.gdb`) instead of `inferior 2`.
 
 ## When a process stops or exits
 
