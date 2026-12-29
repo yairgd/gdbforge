@@ -305,7 +305,6 @@ func (a *DebuggerApp) ConsoleSuspend() { a.console.onGdbConsoleSuspend() }
 
 func (a *DebuggerApp) sendInferior(tty *ptyx.TTY, send func()) { a.inferiorIO.send(tty, send) }
 
-func (a *DebuggerApp) LuaEnterBuffer(w termforge.NodeWidget) { a.lua.maybeEnterBuffer(w) }
 func (a *DebuggerApp) LuaEnsureBuffer(name string, from *luahost.Runtime) bool {
 	return a.lua.ensureBuffer(name, from)
 }

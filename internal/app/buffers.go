@@ -35,7 +35,7 @@ type bufferHost interface {
 	ensureSourceFiles()
 	syncFileListViews()
 	swapFocusedWidget(w termforge.NodeWidget) bool
-	LuaEnterBuffer(w termforge.NodeWidget)
+	leaveInsertUnlessText()
 	LuaEnsureBuffer(name string, from *luahost.Runtime) bool
 	OpenLuaConsole()
 	LogError(area, msg string)
@@ -405,15 +405,9 @@ func (c *bufferCtl) focusBufferWidget(w termforge.NodeWidget) {
 	if w == nil || h == nil || h.Shell().Layout() == nil {
 		return
 	}
-	if h.swapFocusedWidget(w) {
-		h.LuaEnterBuffer(w)
-		h.RequestFrame()
-		return
-	}
-	if _, ok := w.(*widgets.LuaWidget); ok {
-		h.LuaEnterBuffer(w)
-		h.RequestFrame()
-	}
+	h.swapFocusedWidget(w)
+	h.leaveInsertUnlessText()
+	h.RequestFrame()
 }
 
 // openOrCreate focuses an existing buffer, or creates a Lua pane when

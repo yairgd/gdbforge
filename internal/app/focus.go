@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/yairgd/gdbforge/internal/gdbforge/widgets"
 	"github.com/yairgd/termforge"
+	"github.com/yairgd/termforge/platform"
 )
 
 // focusedWidget returns the focused leaf widget via Tab (generic shell only).
@@ -76,6 +77,18 @@ func (a *DebuggerApp) focusedTakesText() bool {
 		return true // IO pane: inferior stdin
 	}
 	return a.execWidget != nil && a.focusedWidget() == a.execWidget
+}
+
+// leaveInsertUnlessText drops to normal mode when the focused pane does not read typed input,
+// e.g. a list or Lua pane opened while typing in a console.
+func (a *DebuggerApp) leaveInsertUnlessText() {
+	if a.focusedTakesText() {
+		return
+	}
+	if lay := a.Layout(); lay != nil {
+		lay.SetInsertActive(false)
+	}
+	a.SetMode(platform.ModeNormal)
 }
 
 // noteTextPane remembers the focused pane when it takes text, so 'i' can return to it.

@@ -597,19 +597,6 @@ func (c *luaCtl) scriptNameCompletions(prefix string) []string {
 	return names
 }
 
-// maybeEnterBuffer drops to normal mode for a newly focused pane script (e.g. opened from the REPL).
-func (c *luaCtl) maybeEnterBuffer(w interface{}) {
-	if _, ok := w.(*widgets.LuaWidget); !ok {
-		return
-	}
-	h := c.host
-	if h.Layout() != nil {
-		h.Layout().SetInsertActive(false)
-	}
-	h.SetMode(platform.ModeNormal)
-	h.RequestFrame()
-}
-
 // loadScripts indexes :lua <basename> commands from the 3-layer search
 // (project → home → embedded). VMs load lazily on first :lua / ensureRuntime.
 func (c *luaCtl) loadScripts() {
