@@ -147,7 +147,7 @@ still one Go package, so controllers keep their unexported host interfaces.
 | `inferior_tty.go` | `:set inferior-tty` (GDB live / DLV restart); builds the `internal/ttyhold` command line |
 | `events.go` | Debugger domain events (`BreakpointsChangedMsg`) |
 | `stopped.go` | Stop pipeline; `presentLocation` (Code vs autoAsm); thread/frame select |
-| `lua.go` | `luaCtl` — ModeLua; `:lua` / embedded script builtins |
+| `lua.go` | `luaCtl` — Lua panes; `:lua` / embedded script builtins |
 | `debug_domain.go` | `appDebugDomain` → `domain.DebugDomain` for MCP |
 
 ### `internal/ttyhold`

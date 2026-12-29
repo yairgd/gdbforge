@@ -177,7 +177,6 @@ func isAsmSplitArg(args ...any) bool {
 }
 
 func (app *DebuggerApp) EnterInsertMode(args ...any) {
-	app.lua.leaveMode()
 	if lay := app.Layout(); lay != nil {
 		lay.SetInsertActive(true)
 	}

@@ -26,7 +26,6 @@ type luaCtl struct {
 	host luaHost
 
 	dynamic      []*widgets.LuaWidget // create-or-focus panes (:lua games, …)
-	active       *widgets.LuaWidget
 	cmds         map[string]*luahost.Runtime
 	pending      map[string]luahost.ResolvedScript // indexed at boot; loaded on first :lua
 	user         *luahost.Runtime
@@ -95,60 +94,6 @@ func (c *luaCtl) onJobDone(msg luaJobDoneMsg) {
 		}
 	}
 	h.RequestFrame()
-}
-
-// enterMode focuses a Lua pane and routes all keys to it (ModeLua).
-func (c *luaCtl) enterMode(w *widgets.LuaWidget) {
-	h := c.host
-	if w == nil {
-		return
-	}
-	if c.active != nil && c.active != w {
-		c.active.StopTicks()
-	}
-	c.active = w
-	if h.Layout() != nil {
-		h.Layout().SetInsertActive(false)
-	}
-	h.SetMode(platform.ModeLua)
-	w.SetFrameRequester(h.RequestFrame)
-	w.StartTicks()
-	h.RequestFrame()
-}
-
-// leaveMode returns to normal mode and stops the active Lua tick loop.
-func (c *luaCtl) leaveMode() {
-	h := c.host
-	if c.active != nil {
-		c.active.StopTicks()
-		c.active = nil
-	}
-	if h.Mode() == platform.ModeLua {
-		h.SetMode(platform.ModeNormal)
-	}
-	h.RequestFrame()
-}
-
-func (c *luaCtl) handleKey(ev *tcell.EventKey) bool {
-	h := c.host
-	if key, ok := platform.KeyFromEvent(ev); ok && key.Key == tcell.KeyEscape {
-		c.leaveMode()
-		return true
-	}
-	w := c.active
-	if w == nil {
-		if lw, ok := h.FocusedWidget().(*widgets.LuaWidget); ok {
-			w = lw
-			c.active = w
-		}
-	}
-	if w == nil {
-		c.leaveMode()
-		return true
-	}
-	w.HandleLuaKey(ev)
-	h.RequestFrame()
-	return true
 }
 
 func (c *luaCtl) registerCmd(name string, rt *luahost.Runtime) {
@@ -228,9 +173,9 @@ func (c *luaCtl) OnCmd(args ...any) {
 		h.RequestFrame()
 		return
 	}
-	// ModeLua pane scripts (on_key/on_tick): run main() on the UI thread.
+	// Pane scripts (on_key/on_tick): run main() on the UI thread.
 	// startJob + callOnUI deadlocks — CallNamed holds rt.mu while open_buffer
-	// waits for the UI, and StartTicks/Draw need the same lock for on_tick.
+	// waits for the UI, and Draw needs the same lock for on_tick.
 	if rt.HasPaneHooks() {
 		if err := rt.CallNamed(name, strArgs...); err != nil && h.AppLog() != nil {
 			h.AppLog().Named("lua").Error(err.Error())
@@ -248,7 +193,6 @@ func (c *luaCtl) openConsole() {
 	if w == nil {
 		return
 	}
-	c.leaveMode()
 	c.ensureRepl()
 	if h.Layout() != nil {
 		if !h.SwapFocusedWidget(w) {
@@ -653,12 +597,17 @@ func (c *luaCtl) scriptNameCompletions(prefix string) []string {
 	return names
 }
 
+// maybeEnterBuffer drops to normal mode for a newly focused pane script (e.g. opened from the REPL).
 func (c *luaCtl) maybeEnterBuffer(w interface{}) {
-	lw, ok := w.(*widgets.LuaWidget)
-	if !ok || lw == nil {
+	if _, ok := w.(*widgets.LuaWidget); !ok {
 		return
 	}
-	c.enterMode(lw)
+	h := c.host
+	if h.Layout() != nil {
+		h.Layout().SetInsertActive(false)
+	}
+	h.SetMode(platform.ModeNormal)
+	h.RequestFrame()
 }
 
 // loadScripts indexes :lua <basename> commands from the 3-layer search
@@ -788,7 +737,6 @@ func (c *luaCtl) openBuffer(name string, from *luahost.Runtime) {
 	name = strings.TrimSpace(name)
 	switch name {
 	case "code":
-		c.leaveMode()
 		if cw := h.CodeBufferForB(); cw != nil {
 			h.PlaceCodeInSlot(cw)
 		}
@@ -796,7 +744,6 @@ func (c *luaCtl) openBuffer(name string, from *luahost.Runtime) {
 		h.RequestFrame()
 	case "gdb":
 		// Focus existing GDB leaf only — never relocate GDB onto the Code leaf.
-		c.leaveMode()
 		if h.Layout() != nil && h.GDBWidget() != nil {
 			if leaf := h.FindGdbLeaf(); leaf != nil {
 				_ = h.Layout().FocusLeaf(leaf)
@@ -892,9 +839,6 @@ func (c *luaCtl) detachUserRuntime(rt *luahost.Runtime) {
 // closeAll stops ticks, closes dynamic panes and user runtimes.
 func (c *luaCtl) closeAll() {
 	c.cancelJob()
-	if c.active != nil { // not for a tab that never entered Lua mode: the mode is shared with the active tab
-		c.leaveMode()
-	}
 	for _, w := range c.dynamic {
 		if w != nil {
 			w.Close()

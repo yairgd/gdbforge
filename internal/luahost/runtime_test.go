@@ -275,7 +275,7 @@ end
 	}
 }
 
-// Regression: ModeLua Draw/tick must not block forever while CallNamed holds
+// Regression: pane Draw/tick must not block forever while CallNamed holds
 // rt.mu (worker open_buffer → callOnUI). That froze :lua snake after the pane opened.
 func TestDispatchTickSkipsWhenCallNamedHoldsLock(t *testing.T) {
 	p := &memPane{w: 8, h: 4}

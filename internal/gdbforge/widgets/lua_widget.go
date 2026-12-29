@@ -2,6 +2,7 @@ package widgets
 
 import (
 	"sync"
+	"sync/atomic"
 	"time"
 
 	tcell "github.com/gdamore/tcell/v2"
@@ -31,6 +32,7 @@ type LuaWidget struct {
 	stopTick     chan struct{}
 	requestFrame func()
 
+	lastDraw atomic.Int64 // UnixNano; the ticker goes quiet when the pane is off screen
 	lastTick time.Time
 	useTick  bool
 }
@@ -68,9 +70,18 @@ func (w *LuaWidget) SetFrameRequester(fn func()) {
 	w.requestFrame = fn
 }
 
-// StartTicks begins posting frames while the pane is active (ModeLua).
-func (w *LuaWidget) StartTicks() {
-	w.StopTicks()
+// SetFocused is called before every draw: a focused pane ticks so on_tick keeps running.
+func (w *LuaWidget) SetFocused(focused bool) {
+	w.BaseWidget.SetFocused(focused)
+	if !focused {
+		w.StopTicks()
+	} else if w.stopTick == nil {
+		w.startTicks()
+	}
+}
+
+// startTicks begins posting frames every tickEvery.
+func (w *LuaWidget) startTicks() {
 	if !w.useTick || w.requestFrame == nil {
 		return
 	}
@@ -84,7 +95,8 @@ func (w *LuaWidget) StartTicks() {
 			case <-stop:
 				return
 			case <-t.C:
-				if w.requestFrame != nil {
+				// Replaced or hidden panes are not drawn and must not keep repainting.
+				if time.Since(time.Unix(0, w.lastDraw.Load())) < 5*w.tickEvery {
 					w.requestFrame()
 				}
 			}
@@ -159,8 +171,8 @@ func (w *LuaWidget) Clear() {
 	w.ClearAll()
 }
 
-// HandleLuaKey delivers a key to on_key (ModeLua). Returns true if consumed.
-func (w *LuaWidget) HandleLuaKey(ev *tcell.EventKey) bool {
+// HandleFocusKey delivers a key no global binding took to on_key.
+func (w *LuaWidget) HandleFocusKey(ev *tcell.EventKey) bool {
 	key, ok := platform.KeyFromEvent(ev)
 	if !ok {
 		return true
@@ -174,7 +186,7 @@ func (w *LuaWidget) HandleLuaKey(ev *tcell.EventKey) bool {
 // HandleEvent handles mouse (ignored) and keys when routed via the tab.
 func (w *LuaWidget) HandleEvent(ev tcell.Event) {
 	if e, ok := ev.(*tcell.EventKey); ok {
-		w.HandleLuaKey(e)
+		w.HandleFocusKey(e)
 	}
 }
 
@@ -182,6 +194,7 @@ func (w *LuaWidget) HandleEvent(ev tcell.Event) {
 func (w *LuaWidget) Draw(c termforge.Canvas) {
 	w.ensureGrid(c.W(), c.H())
 	now := time.Now()
+	w.lastDraw.Store(now.UnixNano())
 	dt := now.Sub(w.lastTick).Seconds()
 	if dt < 0 {
 		dt = 0

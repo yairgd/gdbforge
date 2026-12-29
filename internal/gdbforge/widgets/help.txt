@@ -42,9 +42,9 @@ Completion:
     Enter accepts; Esc cancels.
     The bar is only a view — a list window could replace it later.
 
-Lua (ModeLua):
-    Enter via :lua snake / :lua tetris (ModeLua cell panes). All keys go to the
-    Lua pane until Esc returns to normal mode.
+Lua panes:
+    :lua snake / :lua tetris open cell panes. They work like the other panes in
+    normal mode: global keys come first, the rest go to the focused pane.
 
 === Global keys (any mode) ===
 

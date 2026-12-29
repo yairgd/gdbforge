@@ -89,7 +89,7 @@ sequenceDiagram
    layout recomputes its rects (see [WINDOW_MANAGEMENT.md](WINDOW_MANAGEMENT.md)).
 2. `App.HandleKey` — dispatches to the handler registered for `AppState.Mode()` via `RegisterModeHandler`:
    - **Global (every mode)** — `withGlobalKeys` in `setup.go` runs first. Job-control is three orthogonal mini-machines (not Mode):
-     - **Mode** — keymaps / Esc / `:` `/` / ModeLua pane keys (`platform.Mode`).
+     - **Mode** — keymaps / Esc / `:` `/` (`platform.Mode`).
      - **Activity** — [`activity.go`](https://github.com/yairgd/gdbforge/blob/main/internal/app/activity.go): snapshot of `InferiorRunning` + Lua job busy. **Ctrl-C**: Lua job → cancel; else if Confirm Asking → confirming interrupt; else debugger PTY interrupt. **Ctrl-Z**: inferior running → suspend inferior; else Lua job → cancel; else suspend gdbforge (`App.Suspend`).
      - **Confirm** — [`confirm_router.go`](https://github.com/yairgd/gdbforge/blob/main/internal/app/confirm_router.go): **Ctrl-D** quit / y-n gates (GDB `QuitGate` / Delve `ConfirmGate`). Mode may stay Insert while typing y/n.
      Works with any focused pane (Code, GDB, cmdline, Lua, …).
@@ -98,7 +98,7 @@ sequenceDiagram
    - **`ModeCommand`** — all keys go to `CmdWidget` (after global Ctrl-Z / Ctrl-D).
    - **`ModeSearch`** — all keys go to `CmdWidget` in search kind; live highlight on the focused `SearchHost`; Enter commits; Esc reverts.
    - **`ModeCompletion`** — wildmenu: arrows cycle; Esc → prior mode; typed keys edit source line and re-query.
-   - **`ModeLua`** — keys go to the active `LuaWidget` until Esc.
+   - **Lua panes** — no mode of their own: in `ModeNormal` the focused `LuaWidget` gets the keys the Trie does not take (`on_key`).
 
 ```mermaid
 flowchart TB
@@ -276,7 +276,7 @@ stateDiagram-v2
 | **Command** | `CmdWidget` (`CmdKindCommand`) | `:` UI commands | **Implemented** |
 | **Search** | `CmdWidget` (`CmdKindSearch`) + `SearchHost` pane | `/` live buffer search; `*`/`#` word; `n`/`N` next/prev | **Implemented** |
 | **Completion** | Wildmenu + source line edit | Tab completion (`ModeCompletion`) | **Implemented** |
-| **Lua** | Active `LuaWidget` | `:lua snake` then `:b snake` (cell demos); `gdbforge.print` → `:b io` | **Implemented** |
+| **Normal** (Lua pane) | Focused `LuaWidget` | `:lua snake` then `:b snake` (cell demos); `gdbforge.print` → `:b io` | **Implemented** |
 
 Mode state lives in **`platform.AppState`** on `App` (`State()`):
 

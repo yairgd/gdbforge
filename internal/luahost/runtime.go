@@ -146,7 +146,7 @@ func (rt *Runtime) KillSystem() {
 }
 
 // HasPaneHooks reports whether this script defines on_key or on_tick
-// (interactive ModeLua pane, not automation-only).
+// (interactive pane, not automation-only).
 // Must not take rt.mu: may run under CallNamed (open_buffer create-or-focus).
 func (rt *Runtime) HasPaneHooks() bool {
 	if rt.L == nil {

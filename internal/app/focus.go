@@ -80,7 +80,7 @@ func (a *DebuggerApp) focusedTakesText() bool {
 
 // noteTextPane remembers the focused pane when it takes text, so 'i' can return to it.
 func (a *DebuggerApp) noteTextPane() {
-	if _, ok := a.focusedWidget().(*widgets.LuaWidget); ok || a.focusedTakesText() {
+	if a.focusedTakesText() {
 		a.lastTextPane = a.focusedWidget()
 	}
 }
@@ -89,10 +89,6 @@ func (a *DebuggerApp) noteTextPane() {
 // text pane used (the GDB console until one was used).
 func (a *DebuggerApp) insertKey() {
 	a.noteTextPane()
-	if lw, ok := a.focusedWidget().(*widgets.LuaWidget); ok {
-		a.lua.enterMode(lw)
-		return
-	}
 	if a.focusedTakesText() {
 		a.EnterInsertMode()
 		return

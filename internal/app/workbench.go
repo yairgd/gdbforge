@@ -133,7 +133,6 @@ func (h *Workbench) registerModeHandlers() {
 		{platform.ModeCommand, func(a *DebuggerApp) termforge.KeyHandler { return a.handleCommandKey }},
 		{platform.ModeSearch, func(a *DebuggerApp) termforge.KeyHandler { return a.handleSearchKey }},
 		{platform.ModeCompletion, func(a *DebuggerApp) termforge.KeyHandler { return a.handleCompletionKey }},
-		{platform.ModeLua, func(a *DebuggerApp) termforge.KeyHandler { return a.lua.handleKey }},
 	} {
 		key := m.key
 		h.app.RegisterModeHandler(m.mode, h.byMode(func(a *DebuggerApp) termforge.KeyHandler { return a.withGlobalKeys(key(a)) }))

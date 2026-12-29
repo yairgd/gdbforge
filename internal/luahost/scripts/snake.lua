@@ -1,6 +1,6 @@
 -- Snake for gdbforge LuaWidget (:lua snake / :b snake — create-or-focus).
 -- Also installable: cp -r scripts/games .gdbforge/lua/  →  :lua snake
--- Keys: Left/Right/Up/Down arrows (Esc leaves ModeLua).
+-- Keys: Left/Right/Up/Down arrows (Esc leaves the pane).
 -- Second instance: :lua snake snake1  (then :b snake1); independent game state.
 
 local W, H = 20, 12

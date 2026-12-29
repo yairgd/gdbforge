@@ -7,7 +7,6 @@ import (
 	tcell "github.com/gdamore/tcell/v2"
 
 	"github.com/yairgd/gdbforge/internal/gdbforge/backend"
-	"github.com/yairgd/gdbforge/internal/gdbforge/widgets"
 	"github.com/yairgd/termforge"
 	"github.com/yairgd/termforge/platform"
 )
@@ -413,12 +412,9 @@ func (a *DebuggerApp) HandleMouse(ev *tcell.EventMouse) {
 		if lay := a.Layout(); lay != nil && lay.FocusAt(x, y) {
 			a.rememberCodeLeafFromFocus()
 			a.noteTextPane()
-			if lw, ok := a.focusedWidget().(*widgets.LuaWidget); ok {
-				a.lua.enterMode(lw)
-			} else if a.focusedTakesText() {
+			if a.focusedTakesText() {
 				a.EnterInsertMode()
 			} else {
-				a.lua.leaveMode()
 				if lay := a.Layout(); lay != nil {
 					lay.SetInsertActive(false)
 				}
@@ -435,7 +431,6 @@ func (a *DebuggerApp) HandleMouse(ev *tcell.EventMouse) {
 // enterCommandMode activates the ':' cmdline (same as pressing ':').
 // Leaves insert-active so the focused pane status is blue, matching Esc then ':'.
 func (a *DebuggerApp) enterCommandMode() {
-	a.lua.leaveMode()
 	a.comp.setForGDB(false)
 	a.comp.clear()
 	if lay := a.Layout(); lay != nil {
@@ -452,7 +447,6 @@ func (a *DebuggerApp) enterCommandMode() {
 // enterSearchMode activates the '/' cmdline (same as pressing '/').
 // Captures the last active (focused) pane — green/blue status — as search target.
 func (a *DebuggerApp) enterSearchMode() {
-	a.lua.leaveMode()
 	a.comp.setForGDB(false)
 	a.comp.clear()
 	if lay := a.Layout(); lay != nil {

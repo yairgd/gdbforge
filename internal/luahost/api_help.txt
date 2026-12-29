@@ -20,7 +20,7 @@ gdbforge.gdb(cmd)
   Example: gdbforge.gdb("break main")
 
 gdbforge.open_buffer(name)
-  Focus a pane: "code", "gdb", "io", "lua", or a ModeLua buffer (e.g. "snake").
+  Focus a pane: "code", "gdb", "io", "lua", or a Lua pane buffer (e.g. "snake").
   Example: gdbforge.open_buffer("gdb")
 
 gdbforge.program()
@@ -204,7 +204,7 @@ Services over REST / MCP
   Example: curl -H "Authorization: Bearer $GDBFORGE_TOKEN" -XPOST localhost:7777/api/evaluate -d '{"expression":"x"}'
 
 pane.set_cell(x, y, ch [, color])
-  Draw one cell in a ModeLua pane (:lua snake, etc.).
+  Draw one cell in a Lua pane (:lua snake, etc.).
   Example: pane.set_cell(0, 0, "#", "red")
 
 pane.clear()

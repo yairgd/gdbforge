@@ -37,7 +37,7 @@ Built-in workflows (`remotegdb`, `r5_debug`, …) work with no copy; override on
 | `gdbforge.complete_args(fn)` | Tab-complete `:lua <this-script>` args via `fn(token, index, prior…)` |
 | `main(...)` (optional convention) | Many catalog scripts define `main` and register it |
 | `help()` (optional convention) | `:lua name help` (also `-h` / `--help`) — prints usage to `:b io`; skips `main` |
-| ModeLua pane (`:lua snake` / games) | `on_key`, draw via `pane.*`, optional tick — see games under `lua/games/` |
+| Lua pane (`:lua snake` / games) | `on_key`, draw via `pane.*`, optional tick — see games under `lua/games/` |
 
 `:lua <func> [args]` calls a registered function; string args are passed as Lua strings.
 
@@ -49,7 +49,7 @@ Built-in workflows (`remotegdb`, `r5_debug`, …) work with no copy; override on
 
 ### `gdbforge.print(...)`
 
-Append a line to **`:b io`** (prefixed `[lua]`, coerces args like `print`). Same for automation scripts and ModeLua games — game panes are cell-only (`pane.set_cell`); use `:b io` to read/copy messages.
+Append a line to **`:b io`** (prefixed `[lua]`, coerces args like `print`). Same for automation scripts and pane games — game panes are cell-only (`pane.set_cell`); use `:b io` to read/copy messages.
 
 ### `gdbforge.clear()`
 
@@ -90,7 +90,7 @@ Respects job cancel: **Ctrl-C** during an async `:lua` job aborts sleep with an 
 
 Automation `:lua <name>` runs **off the UI thread** so the TUI stays responsive. Only one job at a time; a second `:lua` while busy prints a notice. **Ctrl-C** cancels the job: aborts the Lua VM (including after a blocking call returns), interrupts `sleep` / `wait_port`, and kills any in-flight `gdbforge.system` process group. Prefer `gdbforge.system` over `io.popen` for ssh/scp so Ctrl-C can stop them immediately.
 
-ModeLua pane scripts (`on_key` / `on_tick`, e.g. `:lua snake`) run `main()` **on the UI thread** so `open_buffer` cannot deadlock against the tick/draw path.
+Pane scripts (`on_key` / `on_tick`, e.g. `:lua snake`) run `main()` **on the UI thread** so `open_buffer` cannot deadlock against the tick/draw path.
 
 ### `gdbforge.system(cmd)` → `status, output`
 
@@ -160,11 +160,11 @@ Under Delve (`-g dlv`), send Delve CLI (`break main.main`, `continue`, …), not
 
 ### `gdbforge.open_buffer(name)`
 
-Focus a known builtin/buffer (`"code"`, `"gdb"`, `"io"`, `"callstack"`, …), or **create-or-focus** a ModeLua pane when the **calling script** defines `on_key` and/or `on_tick`:
+Focus a known builtin/buffer (`"code"`, `"gdb"`, `"io"`, `"callstack"`, …), or **create-or-focus** a Lua pane when the **calling script** defines `on_key` and/or `on_tick`:
 
 | Call | Result |
 |------|--------|
-| `open_buffer("snake")` from a pane script | Create a `LuaWidget` named `snake` on first use (adopts this VM), then focus + ModeLua |
+| `open_buffer("snake")` from a pane script | Create a `LuaWidget` named `snake` on first use (adopts this VM), then focus it |
 | `open_buffer("snake")` again | Focus the same pane |
 | `open_buffer("snake1")` from the same script | Create a **second** pane with a new VM loaded from the same script file |
 | `open_buffer("gdb")` / unknown name from automation (no pane hooks) | Focus existing, or error — no create |
@@ -269,7 +269,9 @@ Catalog scripts: `:lua dlv_ext_port [port] [extra args…]` (alias `dlv_port`). 
 
 ---
 
-## Pane draw API (ModeLua widgets)
+## Pane draw API (Lua panes)
+
+A Lua pane behaves like any other pane: keys bound globally in normal mode (`:`, `/`, `n`, `s`, `c`, `f`, `i`, `Esc`, `Ctrl-O`, `Ctrl-W …`) keep their meaning, and `on_key` receives the rest while the pane is focused. `on_tick` runs on a timer while the pane is focused.
 
 Available as global `pane` (and mirrored under some hosts):
 

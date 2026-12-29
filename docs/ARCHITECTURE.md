@@ -246,7 +246,7 @@ Global job-control keys are **not** Mode policy. Three orthogonal mini-machines 
 
 | Machine | Owns | Lives in |
 |---------|------|----------|
-| **Mode** | Keymaps, Esc, `:` / `/`, ModeLua | `platform.Mode` + mode handlers |
+| **Mode** | Keymaps, Esc, `:` / `/` | `platform.Mode` + mode handlers |
 | **Activity** | Ctrl-C / Ctrl-Z from inferior + Lua job busy | `internal/app/activity.go` |
 | **Confirm** | Ctrl-D quit / y-n gates; confirming interrupt | `internal/app/confirm_router.go` + QuitGate / ConfirmGate |
 

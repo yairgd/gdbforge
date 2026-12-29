@@ -1,6 +1,6 @@
 -- Snake for gdbforge LuaWidget (:lua snake / :b snake — create-or-focus).
 -- Also installable: cp -r scripts/games .gdbforge/lua/  →  :lua snake
--- Keys: Left/Right/Up/Down arrows (Esc leaves ModeLua).
+-- Keys: Left/Right/Up/Down arrows (Esc leaves the pane).
 -- Second instance: :lua snake snake1  (then :b snake1); independent game state.
 
 local W, H = 20, 12
@@ -130,11 +130,11 @@ end)
 -- :lua snake / :b snake create-or-focus this script's pane (no boot widget).
 -- :lua snake snake1 opens a second independent instance.
 function help()
-  gdbforge.print("snake — ModeLua demo pane")
+  gdbforge.print("snake — demo pane")
   gdbforge.print("Usage: :lua snake [bufname]")
   gdbforge.print("  :lua snake          create-or-focus buffer snake")
   gdbforge.print("  :lua snake snake1   second instance")
-  gdbforge.print("Keys: arrows; Esc leaves ModeLua; r restart")
+  gdbforge.print("Keys: arrows; Esc leaves the pane; r restart")
 end
 
 function main()

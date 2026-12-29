@@ -6,7 +6,7 @@ description: Understand the gdbforge Lua plugin architecture and how to create c
 
 gdbforge is designed for **extensibility**: custom debugger panes, scripted automation, and user-defined workflows. This document describes the planned plugin system centered on **Lua** integration.
 
-**Status:** MVP landed — embedded `gopher-lua`, `ModeLua`, `LuaWidget` (cell draw / keys / tick for demos), `:lua` DSL, `gdbforge.*` API. Automation `gdbforge.print` → `:b io`. Pane demos: `:lua snake` / `:lua tetris` (then `:b` to refocus). User extensions: `./.gdbforge/lua/**/*.lua` → `:lua <basename>`. Use `gdbforge.spawn` for JLink; `spawn_terminal` for gdbserver/TUI; `gdbforge.run` is interactive `:!`.
+**Status:** MVP landed — embedded `gopher-lua`, `LuaWidget` (cell draw / keys / tick for demos), `:lua` DSL, `gdbforge.*` API. Automation `gdbforge.print` → `:b io`. Pane demos: `:lua snake` / `:lua tetris` (then `:b` to refocus). User extensions: `./.gdbforge/lua/**/*.lua` → `:lua <basename>`. Use `gdbforge.spawn` for JLink; `spawn_terminal` for gdbserver/TUI; `gdbforge.run` is interactive `:!`.
 
 **User API reference:** **[LUA_API.md](LUA_API.md)**. Script catalog: [lua/README.md](https://github.com/yairgd/gdbforge/blob/main/lua/README.md).
 
