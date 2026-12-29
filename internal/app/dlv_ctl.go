@@ -184,6 +184,7 @@ func (c *dlvCtl) onCodeRefresh(msg codeRefreshMsg) {
 		return
 	}
 	if msg.fromStop {
+		h.syncFileListViews() // the stop worker only stored the file list
 		if msg.stopGen != c.codeNavGen {
 			h.RequestFrame()
 			return

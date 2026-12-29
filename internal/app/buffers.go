@@ -336,6 +336,7 @@ func (c *bufferCtl) onEdit(name string) {
 		return
 	}
 	h.ensureSourceFiles()
+	h.syncFileListViews()
 	path, ok := c.resolveSourceFile(name)
 	if !ok {
 		h.LogError("edit", "file not found: "+name)

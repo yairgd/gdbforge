@@ -442,13 +442,18 @@ func (c *breakCtl) fetchInfos() ([]models.BreakInfo, bool) {
 	return items, ok
 }
 
-// refresh queries GDB -break-list and merges into the shared model.
-func (c *breakCtl) refresh() {
-	items, ok := c.fetchInfos()
-	if !ok {
+// postBreakInfos hands a worker's result to the UI thread: applying it rewrites widget rows.
+func (c *breakCtl) postBreakInfos(items []models.BreakInfo) {
+	h := c.host
+	if h == nil {
 		return
 	}
-	c.applyBreakInfos(items)
+	scr := h.Screen()
+	if scr == nil { // no event loop (tests)
+		c.applyBreakInfos(items)
+		return
+	}
+	_ = scr.PostEvent(tcell.NewEventInterrupt(breakpointsUIMsg{items: items}))
 }
 
 // refreshAfterStop re-queries live breakpoints after *stopped.
@@ -465,16 +470,14 @@ func (c *breakCtl) refreshAfterStop() {
 		if !ok {
 			continue
 		}
-		c.applyBreakInfos(items)
+		c.postBreakInfos(items)
 		return
 	}
 }
 
 func (c *breakCtl) runRefresh() {
-	c.refresh()
-	h := c.host
-	if h != nil && h.Screen() != nil {
-		_ = h.Screen().PostEvent(tcell.NewEventInterrupt(breakpointsUIMsg{}))
+	if items, ok := c.fetchInfos(); ok {
+		c.postBreakInfos(items)
 	}
 }
 
@@ -569,9 +572,9 @@ func (c *breakCtl) onBreakpointActivateMsg(msg events.BreakpointActivateMsg) {
 	}
 }
 
-func (c *breakCtl) onBreakpointsUI(_ breakpointsUIMsg) {
+func (c *breakCtl) onBreakpointsUI(msg breakpointsUIMsg) {
 	if c.list != nil {
-		c.syncBreakpointViews()
+		c.applyBreakInfos(msg.items)
 	}
 	if h := c.host; h != nil {
 		h.RequestFrame()

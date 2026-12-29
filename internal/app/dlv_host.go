@@ -17,6 +17,7 @@ type dlvHost interface {
 	DebugInfoSyncCallStackViews()
 	UpdateCodeAfterStop(stop *debugger.StopInfo) *widgets.CodeWidget
 	PaintBreakpointMarks()
+	syncFileListViews()
 	ShowFrameSource(fr models.StackFrame)
 	PresentLocation(codeW *widgets.CodeWidget, fr *models.StackFrame)
 }
