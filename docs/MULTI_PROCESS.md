@@ -31,14 +31,17 @@ gdbforge starts in the usual `wide` layout. Ask for the pane:
 
 - `>` marks GDB's current inferior. After a breakpoint it is the process that hit it.
 - `j` / `k`, arrows and the wheel only move the selection.
-- **Enter** or a click switches to that process: Code, Threads and Call Stack follow. Nothing resumes.
+- **Enter** or a click switches to that process: Code, Threads, Call Stack and the
+  [IO tab](#program-input-and-output) follow. Nothing resumes. Clicking an IO tab does the same
+  and selects the row here.
 - **`r`** or a double-click restarts that process: it is killed if alive, then run again with its
   own `args`. It runs until a breakpoint, so set one first if you want it to stop. With
   `schedule-multiple on`, the other processes resume too.
 - A process that has not started, or has exited, has nothing to show, so those panes are cleared.
 - While the program runs, switching and restarting are refused. Press Ctrl-C first.
 
-The list is queried only while the pane is visible, so stepping costs nothing extra without it.
+With the pane hidden, the list is queried only when inferiors are added, started, exited, removed
+or switched, so stepping costs nothing extra without it.
 
 ## The GDB commands
 
@@ -176,7 +179,7 @@ GDB detaches from the main process, which keeps running and prints what `ls` sen
 
 ## Example 3: several programs in one session
 
-This script adds a second program, starts both, and only then lets them run together. It is
+This script adds a second program. It is
 [`demo.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/demo.gdb):
 
 ```
@@ -195,6 +198,13 @@ set args ctl
 
 # Both programs have step_once, so this breakpoint gets a location in each.
 break step_once
+```
+
+[`demo-run.gdb`](https://github.com/yairgd/gdbforge/blob/main/examples/multi_inferior/demo-run.gdb)
+then starts both, and only then lets them run together:
+
+```
+set schedule-multiple off
 
 # Start each process and leave it stopped at main.
 inferior 1
@@ -207,7 +217,7 @@ set schedule-multiple on
 continue
 ```
 
-Run it from the example directory:
+Run them from the example directory:
 
 ```bash
 gdbforge
@@ -216,10 +226,13 @@ gdbforge
 ```
 :layout inferiors
 source demo.gdb        (in the GDB console)
+source demo-run.gdb
 ```
 
 Why this order:
 
+- The setup and the start are two scripts so that each new inferior gets its
+  [IO tab](#program-input-and-output) before it runs.
 - `file` and `set args` belong to the current inferior, so set them before and after switching.
 - `start` leaves each process stopped at `main`.
 - Turn `schedule-multiple` on **after** the processes have started. With it on earlier, starting
@@ -274,10 +287,24 @@ may run twice, use `inferior-last` (also in `clean.gdb`) instead of `inferior 2`
 
 ## Program input and output
 
-- The first program, and processes it forks, use the **IO pane**.
-- A program added with `add-inferior` writes to the **GDB console** instead. To move it, redirect
-  it (`set args > out.log`) or give that inferior its own terminal (`set inferior-tty /dev/pts/N`,
-  with the path printed by `tty` in that terminal).
+The **IO pane** has a tab per inferior, and a `log` tab:
+
+```
+ 1 log   2 i1:main   3 i2:worker
+```
+
+- `iN` is the stdin and stdout of inferior `N`, on its own pseudo-terminal. Click a tab to see it
+  and switch GDB to that inferior, as Enter does in the Inferiors pane, then type to send input.
+  While a program runs, the click only changes the tab: press Ctrl-C first to switch GDB.
+- `log` holds Lua `print` and gdbforge messages. `:b io` and `:b output` open the pane on it.
+- The pane follows GDB's current inferior when that changes, and otherwise keeps the tab you
+  picked. With the Inferiors pane hidden, it notices a change only when the inferior list is
+  refreshed (add, start, exit, remove, switch), not at every breakpoint stop.
+- An exited inferior keeps its tab and output. `remove-inferiors` removes the tab.
+- An external terminal (`:set inferior-tty`) and the serial console apply to the `i1` tab.
+
+A forked child keeps its parent's terminal, so its output shows in the parent's tab. See the
+[limitations](#multi-inferior-io-design-decisions-and-known-limitations) for the other cases.
 
 ## Scripts and line editing
 
@@ -295,3 +322,58 @@ python gdb.execute_mi("-enable-frame-filters")
 - The Breakpoints pane shows one location for a breakpoint that has several (one per process).
   `info breakpoints` lists them all.
 - Up/Down in the GDB console do nothing while the program runs: GDB is not reading a command then.
+
+## Multi-Inferior IO — Design Decisions and Known Limitations
+
+gdbforge uses standard GDB/MI only: when it sees a new inferior, it opens a pseudo-terminal and
+sends `-inferior-tty-set --thread-group iN <pts>`. A program takes its terminal when it
+**starts**, so the command has to arrive first.
+
+**Tested (GDB 18.1)** marks behavior that was observed. **Assumption** marks behavior that follows
+from how GDB and Unix work but was not tried.
+
+| Case | Behavior | Reason | Workaround | Status |
+|------|----------|--------|------------|--------|
+| Create, then run at once | The program may start before its terminal is set | gdbforge learns of the inferior after GDB reports it | Add the inferior, wait for its tab, then run | Assumption |
+| `add-inferior` then `start` in one script or `source` | Output goes to the GDB console | GDB handles no MI command until the script ends | Two scripts: set up, then run | Tested (GDB 18.1) |
+| Scripts given with `-x` or `source`; `-ex add-inferior` | As above for a script that adds and runs. Inferiors added by `-ex` get a tab at startup | Same | Start programs after the UI is up | Assumption |
+| GDB Python (`gdb.execute`) | Same as a script | Same | Same | Assumption |
+| `add-inferior` | Starts with no terminal set, until gdbforge sets one | GDB gives a new inferior an empty tty | None needed | Tested (GDB 18.1) |
+| `clone-inferior` | Copies the source's terminal, then gdbforge replaces it | GDB copies the tty | None needed | Tested (GDB 18.1) |
+| `fork()` with the child kept | Child output shows in the parent's tab; the child's tab has one line saying so | The child inherits the parent's open files | Read the parent's tab | Tested (GDB 18.1) |
+| Attach | No output in the tab | A running process keeps its own terminal | Use that terminal | Assumption |
+| Remote target (`gdbserver`) | No output in the tab | The program runs under the server, not under this GDB | Use the server's console | Assumption |
+| Explicit redirection (`set args > out.log`) | Redirected streams do not reach the tab | The shell redirects after the terminal is set | Remove the redirection | Assumption |
+
+Also tested with GDB 18.1: `-inferior-tty-set --thread-group` is per inferior, and works while
+another inferior runs. It also **switches GDB to that inferior and stays there**, so gdbforge
+switches back afterwards (`-list-features --thread-group`, then `-thread-select` if needed).
+Without that, a `continue` after `add-inferior` answers "The program is not being run".
+
+## Future Extensions / Technical Backlog
+
+Left out to keep the first version small. Each entry says why, and where to resume.
+
+- **PTY pool and exhaustion.** One PTY is opened per inferior, on demand. If that fails, the tab
+  shows the error. A pool only matters with very many inferiors.
+- **`hookpost-*` hooks.** They close the script gap, because they run inside the script. This
+  works (tested, GDB 18.1), with a PTY opened in advance:
+
+  ```
+  define hookpost-add-inferior
+    python gdb.execute_mi("-inferior-tty-set", "--thread-group", "i%d" % gdb.inferiors()[-1].num, "/dev/pts/N")
+  end
+  ```
+
+  `hookpost-clone-inferior` is the same. Deferred because gdbforge would have to manage spare PTYs
+  and keep a hook the user already defined (call it from the new one).
+- **GDB Python extensions.** Optional only: GDB may be built without Python.
+- **The `new_inferior` crash.** The same `execute_mi` call made from the
+  `gdb.events.new_inferior` event aborts GDB 18.1: `progspace.c:247 … pspace != NULL`. Do not use
+  that event for this.
+- **`/proc` ownership checks.** Reading a process's open files would tell which terminal it really
+  uses (attach, fork). It works on local Linux only.
+- **Portability and remote.** Remote programs need their output carried by the server side.
+- **Unread markers** on tabs with new output. Not needed to separate output.
+- **Tab keys.** Tabs are picked with the mouse; there are no keys for them yet.
+- **Tab bar overflow.** The bar is one row; tabs past the right edge are cut off.

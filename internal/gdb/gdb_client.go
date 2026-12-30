@@ -149,7 +149,8 @@ func (c *GDBClient) TakeStartupOutput() string {
 	return s
 }
 
-// ConfigureInferiorTTY routes program stdio to the inferior path via MI.
+// ConfigureInferiorTTY routes the first inferior's stdio to the inferior path via MI.
+// Other inferiors get their own terminal from the IO pane.
 func (c *GDBClient) ConfigureInferiorTTY() error {
 	if c == nil {
 		return nil
@@ -158,7 +159,7 @@ func (c *GDBClient) ConfigureInferiorTTY() error {
 	if path == "" {
 		return nil
 	}
-	return c.Send(fmt.Sprintf("-inferior-tty-set %s", path))
+	return c.Send(fmt.Sprintf("-inferior-tty-set --thread-group i1 %s", path))
 }
 
 // InferiorTTYPath returns the path passed to -inferior-tty-set.

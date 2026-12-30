@@ -46,6 +46,12 @@ func (a *DebuggerApp) SetInferiorTTY(path string) error {
 	if err := a.backend.SetInferiorTTYPath(path); err != nil {
 		return err
 	}
+	// That named inferior 1, which switched GDB to it (see AssignInferiorTTY).
+	if cur := a.inferiorIO.current; cur > 1 && a.backend.Kind() == backend.GDB {
+		if sess := a.backend.Session(); sess != nil {
+			_ = sess.Send(fmt.Sprintf("-list-features --thread-group i%d", cur))
+		}
+	}
 	a.syncInferiorIOView()
 	return nil
 }

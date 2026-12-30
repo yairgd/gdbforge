@@ -523,8 +523,8 @@ func (a *DebuggerApp) HandleTTYResume() {
 	if a.gdbWidget != nil {
 		a.gdbWidget.ResetTerminalInput()
 	}
-	if a.outputWidget != nil {
-		a.outputWidget.ResetTerminalInput()
+	if a.ioTabs != nil {
+		a.ioTabs.ResetTerminalInput()
 	}
 	if a.execWidget != nil {
 		a.execWidget.ResetTerminalInput()
@@ -538,6 +538,10 @@ func (a *DebuggerApp) HandleInterrupt(ev *tcell.EventInterrupt) {
 			a.sendGdbExec(c)
 		}
 		a.RequestFrame()
+		return
+	}
+	if msg, ok := data.(ttyAssignFailedMsg); ok {
+		a.inferiorIO.onAssignFailed(msg)
 		return
 	}
 	if msg, ok := data.(inferiorTTYSetMsg); ok {

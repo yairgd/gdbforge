@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/yairgd/gdbforge/internal/gdb"
 	"github.com/yairgd/gdbforge/internal/gdb/parse"
@@ -18,6 +19,8 @@ type GDBBackend struct {
 	Client  *gdb.GDBClient
 	Input   *gdb.GdbInputState
 	cliExec bool // CLI next/step/continue instead of MI -exec-* (kgdb serial)
+
+	inferiorMu sync.Mutex // see AssignInferiorTTY
 }
 
 func NewGDB(client *gdb.GDBClient) *GDBBackend {

@@ -140,5 +140,8 @@ func TestActivateThreadKgdbUsesLegacyPath(t *testing.T) {
 	}
 }
 
-func (s *stubDebugInfoHost) InferiorsVisible() bool { return false }
-func (s *stubDebugInfoHost) ClearInferiorViews()    {}
+func (s *stubDebugInfoHost) InferiorsVisible() bool           { return false }
+func (s *stubDebugInfoHost) ClearInferiorViews()              {}
+func (s *stubDebugInfoHost) SyncIOTabs([]models.InferiorInfo) {}
+func (s *stubDebugInfoHost) ShowInferiorTab(int)              {}
+func (s *stubDebugInfoHost) NoteInferiorSwitch(int)           {}

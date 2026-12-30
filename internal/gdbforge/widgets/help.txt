@@ -96,7 +96,8 @@ Layout:
     :layout panels     Code|GDB left; IO + Threads|Callstack over BP
     :layout default    six-pane workspace
     :layout classic    full-width Code over GDB
-    :layout inferiors  wide plus the Inferiors pane (GDB, several processes)
+    :layout inferiors  wide plus the Inferiors pane (GDB, several processes);
+                       Enter / click switches GDB and the IO tab
     :layout wide asm   Layout plus Assembly split (classic/wide/panels: right;
                        default: below Code)
     :layout            re-apply wide
@@ -356,6 +357,10 @@ Call Stack (:b callstack):
     Green row: frame 0 only, when it matches stop PC (━━▶)
 
 IO console (:b io, alias :b output):
+    Tabs: "log" (Lua print, gdbforge messages) and one per inferior (iN),
+    each on its own PTY. Click a tab to see it and switch GDB to that
+    inferior; :b io opens "log".
+    A forked child writes to its parent's tab (docs/MULTI_PROCESS.md).
     Default: program stdin/stdout on an internal PTY (not MI @").
     Type here while running; Enter sends to the inferior.
     PgUp/PgDn scroll; Ctrl-L clear; Ctrl-C → interrupt.

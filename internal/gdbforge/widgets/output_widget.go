@@ -14,6 +14,8 @@ type OutputWidget struct {
 	termforge.BaseWidget
 	term *termforge.CompositeTerminal
 	clip termforge.TerminalClipboard
+
+	cols, rows int // last size, for a new emulator or PTY
 }
 
 func NewOutputWidget() *OutputWidget {
@@ -32,6 +34,16 @@ func (w *OutputWidget) WireInferiorOpts(tty *ptyx.TTY, opts termforge.WireTTYOpt
 		return
 	}
 	w.term.AttachTTY(tty, opts)
+	w.Resize(w.cols, w.rows)
+}
+
+// Resize sets the emulator and PTY size; Draw does the same for the pane on screen.
+func (w *OutputWidget) Resize(cols, rows int) {
+	if w == nil || w.term == nil || cols <= 0 || rows <= 0 {
+		return
+	}
+	w.cols, w.rows = cols, rows
+	_ = w.term.Resize(cols, rows)
 }
 
 func (w *OutputWidget) Detach() {
@@ -55,6 +67,7 @@ func (w *OutputWidget) Clear() {
 	w.term.Close()
 	w.term = termforge.NewCompositeTerminal(80, 24, outputScrollback)
 	w.clip.Apply(w.term)
+	w.Resize(w.cols, w.rows)
 }
 
 func (w *OutputWidget) SetClipboard(io termforge.ClipboardIO) {
@@ -76,6 +89,9 @@ func (w *OutputWidget) SetMouseOrigin(screenX, screenY int) {
 func (w *OutputWidget) Draw(c termforge.Canvas) {
 	if w == nil {
 		return
+	}
+	if c.W() > 0 && c.H() > 0 {
+		w.cols, w.rows = c.W(), c.H()
 	}
 	w.term.Paint(c, w.Focused())
 }

@@ -73,7 +73,7 @@ func (a *DebuggerApp) focusedTakesText() bool {
 	if a.focusedIsGdb() || a.focusedIsLuaConsole() {
 		return true
 	}
-	if a.outputWidget != nil && a.focusedWidget() == a.outputWidget {
+	if a.ioTabs != nil && a.focusedWidget() == a.ioTabs {
 		return true // IO pane: inferior stdin
 	}
 	return a.execWidget != nil && a.focusedWidget() == a.execWidget

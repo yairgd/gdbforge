@@ -224,7 +224,7 @@ func (w *LayoutShell) FocusCode() {
 
 func isInferiorIOWidget(w termforge.Widget) bool {
 	switch w.(type) {
-	case *widgets.OutputWidget, *widgets.ExecWidget:
+	case *widgets.InferiorTabsWidget, *widgets.ExecWidget:
 		return true
 	}
 	return false

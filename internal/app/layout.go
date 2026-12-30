@@ -118,7 +118,7 @@ func (a *DebuggerApp) debugPanes(code termforge.NodeWidget) layout.Panes {
 	return layout.Panes{
 		Code:        code,
 		GDB:         a.gdbWidget,
-		Output:      a.outputWidget,
+		Output:      a.ioTabs,
 		Breakpoints: a.bpWidget,
 		Threads:     a.debugInfo.ThreadWidget(),
 		Callstack:   a.debugInfo.CallStackWidget(),

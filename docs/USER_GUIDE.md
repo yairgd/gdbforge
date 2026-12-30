@@ -211,6 +211,10 @@ After Tab with multiple matches, the wildmenu opens above `:`. Left/Right/Tab cy
 
 **IO console (`:b io`, alias `:b output`)**
 
+The pane has a `log` tab (Lua `print`, gdbforge messages), which `:b io` opens, and one tab per
+inferior (`i1`, `i2`, …) for that program's input and output. With several processes, clicking a
+tab also switches GDB to it: [Debugging several processes](MULTI_PROCESS.md#program-input-and-output).
+
 - Default: program stdin/stdout on a **dedicated PTY** (GDB: `-inferior-tty-set`; Delve: `dlv exec --tty`); debugger console uses a separate PTY
 - Type here while the inferior is running; Enter sends to the program
 - PgUp/PgDn scroll; Ctrl-L clear; Ctrl-C → program interrupt; ANSI colors

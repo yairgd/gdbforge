@@ -45,10 +45,16 @@ type GdbMcpService struct {
 	trMu    sync.Mutex
 	tracker *gdb.RunTracker
 	endian  string
+
+	closing context.Context // done after Close
+	close   context.CancelFunc
 }
 
 func NewGdbMcpService(sess ptyx.Session, state *platform.AppState) *GdbMcpService {
+	closing, stop := context.WithCancel(context.Background())
 	return &GdbMcpService{
+		closing:     closing,
+		close:       stop,
 		sess:        sess,
 		state:       state,
 		captureIdle: defaultCaptureIdle,
@@ -81,8 +87,24 @@ func (s *GdbMcpService) SetSession(sess ptyx.Session) {
 	s.trMu.Unlock()
 }
 
-// Close cancels in-flight work placeholders; does not close the GDB session.
-func (s *GdbMcpService) Close() {}
+// Close cancels the queries in flight; it does not close the GDB session.
+// A query holds the write lock, so closing the session would otherwise wait for its timeout:
+// GDB sends no reply once it is quitting.
+func (s *GdbMcpService) Close() {
+	if s != nil && s.close != nil {
+		s.close()
+	}
+}
+
+// untilClose is ctx, also cancelled by Close.
+func (s *GdbMcpService) untilClose(ctx context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithCancel(ctx)
+	if s.closing == nil {
+		return ctx, cancel
+	}
+	stop := context.AfterFunc(s.closing, cancel)
+	return ctx, func() { stop(); cancel() }
+}
 
 // GdbCommand sends a GDB/MI command under the exclusive write lock and
 // returns captured PTY output (also visible to UI subscribers unless the
@@ -116,6 +138,8 @@ func (s *GdbMcpService) queryCapture(ctx context.Context, command string, owner 
 		return "", nil
 	}
 
+	ctx, done := s.untilClose(ctx)
+	defer done()
 	ch, cancel := s.sess.Subscribe()
 	defer cancel()
 	drain(ch, defaultDrainWait)

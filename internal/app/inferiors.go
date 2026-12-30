@@ -24,8 +24,15 @@ func (a *DebuggerApp) InferiorsVisible() bool {
 
 // scheduleInferiors re-queries the list, only while the pane is visible.
 func (c *debugInfoCtl) scheduleInferiors() {
+	if h := c.host; h != nil && h.InferiorsVisible() {
+		c.queryInferiors()
+	}
+}
+
+// queryInferiors also runs with the pane hidden: the IO tabs follow the list.
+func (c *debugInfoCtl) queryInferiors() {
 	h := c.host
-	if h == nil || h.GdbMcp() == nil || h.Backend() == nil || !h.InferiorsVisible() {
+	if h == nil || h.GdbMcp() == nil || h.Backend() == nil {
 		return
 	}
 	// kgdb: GDB cannot answer while the target runs.
@@ -66,7 +73,9 @@ func (c *debugInfoCtl) noteInferiors(upd debugger.ConsoleUpdate) {
 		c.deadCurrent = false
 	}
 	switch {
-	case upd.InferiorsChanged || upd.Stopped != nil || upd.FrameSelected != nil || upd.InferiorExited:
+	case upd.InferiorsChanged:
+		c.queryInferiors()
+	case upd.Stopped != nil || upd.FrameSelected != nil || upd.InferiorExited:
 		c.scheduleInferiors()
 	case upd.TargetRunning:
 		// Relabel without a query, so stepping costs nothing extra.
@@ -86,6 +95,11 @@ func (c *debugInfoCtl) onInferiors(msg inferiorsUIMsg) {
 		return
 	}
 	c.inferiorW.SetItems(msg.items)
+	h.SyncIOTabs(msg.items)
+	if !h.InferiorsVisible() {
+		h.RequestFrame()
+		return // startup syncs with the pane hidden: that must not wipe Code
+	}
 	for _, it := range msg.items {
 		if !it.Current {
 			continue
@@ -107,10 +121,16 @@ func (c *debugInfoCtl) onInferiorActivate(msg events.InferiorActivateMsg) {
 	if h == nil || h.Backend() == nil {
 		return
 	}
+	inf := msg.Inferior
+	// The IO tab and the table row follow the click even when GDB cannot switch now.
+	if c.inferiorW != nil {
+		c.inferiorW.Select(inf.ID)
+	}
+	h.ShowInferiorTab(inf.ID)
 	if c.refuseWhileRunning("switching") {
 		return
 	}
-	inf := msg.Inferior
+	h.NoteInferiorSwitch(inf.ID)
 	h.BumpCodeNav()
 	if inf.ThreadID != "" {
 		c.deadCurrent = false

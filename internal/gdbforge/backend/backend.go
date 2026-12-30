@@ -20,6 +20,8 @@ type Backend interface {
 	TakeStartupOutput() string
 	InferiorTTY() *ptyx.TTY
 	ConfigureInferiorTTY() error
+	// AssignInferiorTTY gives inferior num its own stdio terminal (GDB only).
+	AssignInferiorTTY(ctx context.Context, q Querier, num int, path string) error
 	// SetInferiorTTYPath switches inferior stdio ("internal" / empty → IO pane).
 	SetInferiorTTYPath(path string) error
 	PromptToken() string
