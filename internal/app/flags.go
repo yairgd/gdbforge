@@ -44,8 +44,8 @@ type SessionConfig struct {
 	// For gdb: injected after --interpreter=mi2 (cgdb-style "[gdb options]").
 	// For dlv: program and args after `dlv exec --`.
 	GDBArgs []string
-	// StartupRun holds run-control `-ex` commands lifted out of GDBArgs (gdb only);
-	// they are sent once the UI is up (see gdb.SplitStartupRun).
+	// StartupRun holds `-x` scripts and run-control `-ex` commands lifted out of GDBArgs
+	// (gdb only); they are sent once the UI is up (see gdb.SplitStartupRun).
 	StartupRun []string
 	// Connect is host:port of an already-listening headless dlv (-connect, dlv only).
 	// No program is needed; dlv exec is not run locally.
