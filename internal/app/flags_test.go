@@ -113,9 +113,12 @@ func TestParseFlagsPassThroughGDBOptions(t *testing.T) {
 	if cfg.GDBPath != "/usr/bin/gdb" {
 		t.Fatalf("GDBPath: got %q", cfg.GDBPath)
 	}
-	want := []string{"-nx", "-x", "/tmp/r5_debug.gdb", "/tmp/zephyr.elf"}
+	want := []string{"-nx", "/tmp/zephyr.elf"}
 	if !reflect.DeepEqual(cfg.GDBArgs, want) {
 		t.Fatalf("GDBArgs: got %v want %v", cfg.GDBArgs, want)
+	}
+	if wantRun := []string{"source /tmp/r5_debug.gdb"}; !reflect.DeepEqual(cfg.StartupRun, wantRun) {
+		t.Fatalf("StartupRun: got %v want %v", cfg.StartupRun, wantRun)
 	}
 	if cfg.Prog != "/tmp/zephyr.elf" {
 		t.Fatalf("Prog: got %q", cfg.Prog)

@@ -100,3 +100,13 @@ func TestGdbArgsHasPaginationOff(t *testing.T) {
 		t.Fatal("expected height 0")
 	}
 }
+
+func TestSplitStartupRunKeepsScriptOrder(t *testing.T) {
+	kept, run := SplitStartupRun([]string{"-ex", "set confirm off", "--command=a.gdb", "-ex", "break main", "prog"})
+	if got := strings.Join(kept, "|"); got != "-ex|set confirm off|prog" {
+		t.Fatalf("kept: %q", got)
+	}
+	if got := strings.Join(run, "|"); got != "source a.gdb|break main" {
+		t.Fatalf("run: %q", got)
+	}
+}

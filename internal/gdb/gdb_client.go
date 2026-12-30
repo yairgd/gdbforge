@@ -255,17 +255,36 @@ func HasInitScript(gdbArgs []string) bool {
 	return false
 }
 
-// SplitStartupRun pulls run-control `-ex` commands (run, start, continue, …) out of gdbArgs.
-// GDB would execute them at startup, before the MI channel and inferior tty exist, so a
-// program that doesn't stop right away leaves gdbforge waiting for a prompt that never comes.
-// The caller replays them once the UI is up.
+// SplitStartupRun lifts `-x` scripts and run-control `-ex` commands out of gdbArgs.
+// GDB would execute them at startup, before the MI channel, mi-async and the inferior tty
+// exist: a `continue` then blocks the first prompt, and a `start` makes GDB refuse mi-async.
+// The caller replays them, in order, once the UI is up.
 func SplitStartupRun(gdbArgs []string) (kept, run []string) {
+	sourced := false // once a script is deferred, later -ex must follow it
 	for i := 0; i < len(gdbArgs); i++ {
 		a := gdbArgs[i]
-		if (a == "-ex" || a == "--eval-command") && i+1 < len(gdbArgs) && isRunCommand(gdbArgs[i+1]) {
-			run = append(run, strings.TrimSpace(gdbArgs[i+1]))
-			i++
-			continue
+		flag, val, joined := strings.Cut(a, "=")
+		if !joined && i+1 < len(gdbArgs) {
+			val = gdbArgs[i+1]
+		}
+		switch flag {
+		case "-x", "--command":
+			if val != "" {
+				run = append(run, "source "+val)
+				sourced = true
+				if !joined {
+					i++
+				}
+				continue
+			}
+		case "-ex", "--eval-command":
+			if val != "" && (sourced || isRunCommand(val)) {
+				run = append(run, strings.TrimSpace(val))
+				if !joined {
+					i++
+				}
+				continue
+			}
 		}
 		kept = append(kept, a)
 	}

@@ -1,8 +1,10 @@
 package app
 
 import (
-	tcell "github.com/gdamore/tcell/v2"
+	"slices"
+	"strings"
 
+	tcell "github.com/gdamore/tcell/v2"
 	"github.com/yairgd/gdbforge/internal/dlv"
 	"github.com/yairgd/gdbforge/internal/gdb"
 	"github.com/yairgd/gdbforge/internal/gdbforge/backend"
@@ -77,7 +79,9 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 		}
 	}
 	if a.cfg.IsGDB() {
-		skipBreakMain = gdb.HasInitScript(a.cfg.GDBArgs)
+		// A deferred -x script left GDBArgs but still owns the target setup.
+		skipBreakMain = gdb.HasInitScript(a.cfg.GDBArgs) || slices.ContainsFunc(a.cfg.StartupRun,
+			func(c string) bool { return strings.HasPrefix(c, "source ") })
 	}
 	boot = s.backend.TakeStartupOutput()
 	inferior = s.backend.InferiorTTY()
@@ -197,7 +201,7 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 	return nil
 }
 
-// startupRunMsg replays `-ex run`-style startup commands on the UI thread (see gdb.SplitStartupRun).
+// startupRunMsg replays deferred `-x` / `-ex` startup commands on the UI thread (see gdb.SplitStartupRun).
 type startupRunMsg struct{ cmds []string }
 
 func debuggerCLITTY(b backend.Backend) *ptyx.TTY {
