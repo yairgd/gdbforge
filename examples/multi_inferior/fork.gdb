@@ -4,6 +4,9 @@
 #   rerun             kill every process, clean the list and start again
 #   cont-live         continue, even when the current process has exited
 #   clean-inferiors   kill every process and clean the list (from clean.gdb)
+#
+# A forked child keeps its parent's terminal: its output shows in the parent's IO
+# tab, and the child's own tab stays almost empty.
 set confirm off
 source clean.gdb
 clean-inferiors

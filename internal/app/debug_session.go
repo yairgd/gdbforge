@@ -37,7 +37,8 @@ type DebugSession struct {
 	inferiorIO       inferiorIOCtl
 	dlv              dlvCtl
 	bpWidget         *widgets.BreakpointWidget
-	outputWidget     *widgets.OutputWidget
+	outputWidget     *widgets.OutputWidget // the log tab of ioTabs
+	ioTabs           *widgets.InferiorTabsWidget
 	luaConsoleWidget *widgets.LuaConsoleWidget
 	fileListWidget   *widgets.FileListWidget
 }
@@ -106,8 +107,10 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 
 	s.outputWidget = widgets.NewOutputWidget()
 	s.outputWidget.SetClipboard(a.ClipboardIO())
-	a.registerBuiltin("io", s.outputWidget)
-	a.registerBuiltin("output", s.outputWidget)
+	s.ioTabs = s.inferiorIO.init(s.outputWidget)
+	s.ioTabs.OnPick = a.pickInferiorTab
+	a.registerBuiltin("io", s.ioTabs)
+	a.registerBuiltin("output", s.ioTabs)
 	a.maybeClearOutput()
 	if extTTY != "" {
 		s.inferiorIO.markExternal(extTTY)
@@ -198,6 +201,7 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 	if len(a.cfg.StartupRun) > 0 {
 		a.PostInterrupt(startupRunMsg{cmds: a.cfg.StartupRun})
 	}
+	s.debugInfo.queryInferiors() // tabs for inferiors made by -ex add-inferior
 	return nil
 }
 
@@ -234,7 +238,7 @@ func (s *DebugSession) close(a *DebuggerApp) {
 		s.gdbMcp.Close()
 		s.gdbMcp = nil
 	}
-	s.inferiorIO.unwire()
+	s.inferiorIO.close()
 	s.console.stopBridge()
 	if s.backend != nil {
 		s.backend.Close()

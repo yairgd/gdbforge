@@ -369,6 +369,13 @@ Two PTYs, like Delve, but the console is gdbforge's own REPL and machine control
 
 ## How `:b io` connects
 
+The IO pane is `InferiorTabsWidget`: a `log` tab and one `OutputWidget` per inferior. Inferior 1
+uses the PTY opened with the GDB session; `inferiorIOCtl` opens one more for each further GDB
+inferior and sends `-inferior-tty-set --thread-group iN`. Behavior and limits:
+[MULTI_PROCESS.md](MULTI_PROCESS.md#multi-inferior-io-design-decisions-and-known-limitations).
+
+Each terminal is wired the same way:
+
 | Fact | Detail |
 |------|--------|
 | Widget | `OutputWidget` — does **not** own `*ptyx.TTY` |

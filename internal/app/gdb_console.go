@@ -45,7 +45,6 @@ type consoleHost interface {
 	onGdbFrameSelected(fr debugger.FrameInfo)
 	clearDebugInfoPanes()
 	noteInferiors(upd debugger.ConsoleUpdate)
-	InferiorsVisible() bool
 	PublishBreakpointsChanged()
 	SelectedFrameLevel() int
 	NoteStackNavGDB()
@@ -458,8 +457,8 @@ func (c *consoleCtl) applyStopAndPromptSideEffects(upd debugger.ConsoleUpdate) {
 			h.Debug().SetInferiorRunning(true)
 		case stopped != nil || inferiorExited:
 			h.Debug().SetInferiorRunning(false)
-		case promptReady && !dlvCLI && !(upd.TargetRunning && h.InferiorsVisible()):
-			// (the Inferiors pane queries while the target runs; their prompt is not a stop)
+		case promptReady && !dlvCLI && !upd.TargetRunning:
+			// (inferior queries run while the target runs; their prompt is not a stop)
 			// GDB MI/CLI: prompt means ready for commands. Delve reprints (dlv)
 			// immediately after continue while the target is still running.
 			h.Debug().SetInferiorRunning(false)

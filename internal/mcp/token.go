@@ -81,6 +81,8 @@ func (s *GdbMcpService) queryTok(ctx context.Context, command string, owner plat
 	}
 	tok := strconv.FormatUint(tokenSeq.Add(1), 10)
 	done := regexp.MustCompile(`(?m)^` + tok + `\^(done|error|running|connected|exit)`)
+	ctx, stop := s.untilClose(ctx)
+	defer stop()
 	ch, cancel := s.sess.Subscribe()
 	defer cancel()
 

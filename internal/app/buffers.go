@@ -523,7 +523,11 @@ func (c *bufferCtl) clearAll() {
 
 // OnBuffer switches to an existing builtin or open file buffer (:b name).
 func (a *DebuggerApp) OnBuffer(args ...any) {
-	a.bufs.onBuffer(joinCmdArgs(args))
+	name := joinCmdArgs(args)
+	if a.ioTabs != nil && (name == "io" || name == "output") {
+		a.ioTabs.Show(widgets.LogTabID)
+	}
+	a.bufs.onBuffer(name)
 	a.debugInfo.scheduleInferiors()
 }
 

@@ -172,6 +172,19 @@ func (a *DebuggerApp) GdbMcp() *mcp.GdbMcpService          { return a.gdbMcp }
 func (a *DebuggerApp) CmdWidget() *termforge.CmdWidget     { return a.cmdWidget }
 func (a *DebuggerApp) LogoWidget() *widgets.LogoWidget     { return a.logoWidget }
 func (a *DebuggerApp) OutputWidget() *widgets.OutputWidget { return a.outputWidget }
+
+func (a *DebuggerApp) IOTabs() *widgets.InferiorTabsWidget { return a.ioTabs }
+
+func (a *DebuggerApp) SyncIOTabs(items []models.InferiorInfo) { a.inferiorIO.sync(items) }
+
+func (a *DebuggerApp) ShowInferiorTab(id int) {
+	if a.ioTabs != nil {
+		a.ioTabs.Show(id)
+	}
+}
+
+// NoteInferiorSwitch records a switch we asked for, so a later sync does not move the tab again.
+func (a *DebuggerApp) NoteInferiorSwitch(id int)           { a.inferiorIO.current = id }
 func (a *DebuggerApp) ExecWidget() *widgets.ExecWidget     { return a.execWidget }
 func (a *DebuggerApp) FocusedWidget() termforge.NodeWidget { return a.focusedWidget() }
 func (a *DebuggerApp) ActiveCodeWidget() *widgets.CodeWidget {

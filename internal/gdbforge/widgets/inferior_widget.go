@@ -158,6 +158,17 @@ func (w *InferiorWidget) SetItems(items []models.InferiorInfo) {
 	w.EnsureRowVisible()
 }
 
+// Select moves the selection to inferior id; it activates nothing.
+func (w *InferiorWidget) Select(id int) {
+	for i, it := range w.items {
+		if it.ID == id {
+			w.SetSelectedRow(i)
+			w.EnsureRowVisible()
+			return
+		}
+	}
+}
+
 func currentInferiorID(items []models.InferiorInfo) int {
 	for _, it := range items {
 		if it.Current {

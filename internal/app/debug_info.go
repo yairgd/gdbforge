@@ -38,6 +38,9 @@ type debugInfoHost interface {
 	FocusCode()
 	InferiorsVisible() bool
 	ClearInferiorViews()
+	SyncIOTabs(items []models.InferiorInfo)
+	ShowInferiorTab(id int)
+	NoteInferiorSwitch(id int)
 }
 
 // debugInfoCtl owns the Threads / Call Stack domain: shared models, their

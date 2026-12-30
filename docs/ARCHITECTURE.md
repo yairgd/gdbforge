@@ -146,7 +146,7 @@ LayoutShell ──uses──▶ layoutHost ◀──implements──  DebuggerAp
 | `debugInfoCtl` | `debugInfoHost` | `GdbMcp()`, `showFrameSource`, `ApplyDebugInfoUI` |
 | `bufferCtl` | `bufferHost` | `Shell()` (layout), `placeCodeInSlot`, buffer widgets |
 | `asmCtl` | `asmHost` | `Shell()`, assembly widget, `Workspace` tab ops |
-| `inferiorIOCtl` | `inferiorHost` | `OutputWidget()`, inferior PTY routing |
+| `inferiorIOCtl` | `inferiorHost` | log tab and `IOTabs()`, per-inferior PTY routing |
 | `searchCtl` | `searchHost` | `CmdWidget()`, `ActiveCodeWidget()`, `State()` |
 | `luaCtl` | `luaHost` | UI + debug + serial surface for scripts (~40 methods) |
 | `dlvCtl` | `dlvHost` | Code refresh, frame sync, debug-info peers |
@@ -166,7 +166,7 @@ Consoles use `WireCLI` / `WireInferior` / `WireExec` on `CompositeTerminal`. Lua
 | `bufferCtl` | Per-path `CodeWidget` map | `:b` / `:edit` |
 | `debugInfoCtl` | Threads / call stack | Stop refresh |
 | `consoleCtl` | MI bridge on PTY #2; CLI `WireCLI` lifecycle | Submit / parse / gdb-exit |
-| `inferiorIOCtl` | Inferior or serial console → IO pane | `WireInferior` policy |
+| `inferiorIOCtl` | Inferior or serial console → IO pane, one tab per inferior ([limits](MULTI_PROCESS.md#multi-inferior-io-design-decisions-and-known-limitations)) | `WireInferior` policy |
 | `completionCtl` / `searchCtl` / `luaCtl` / `dlvCtl` / `cmdCtl` | Completion, `/` search, Lua, Delve sync, cmdline | All use host interfaces |
 
 ### Composition layers (`LayoutShell` · `DebugSession`)

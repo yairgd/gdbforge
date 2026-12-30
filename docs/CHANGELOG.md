@@ -11,6 +11,7 @@ Release history for gdbforge. Binaries for each version are on the
 
 ## Unreleased
 
+- **IO pane: one tab per inferior** — each GDB inferior gets its own terminal, next to a `log` tab for Lua `print` and gdbforge messages. Clicking a tab switches GDB to that inferior and selects its row in the Inferiors pane; Enter or a click in that pane opens the tab. **Behavior change:** `:b io` opens on `log`. A forked child still writes to its parent's tab. Guide and limits: [Program input and output](MULTI_PROCESS.md#program-input-and-output). GDB only.
 - **Several processes in one GDB session** — new Inferiors pane (`:layout inferiors`, `:b inferiors`) lists GDB's inferiors with state and location; Enter or a click switches between them, `r` or a double-click restarts one. One of several processes exiting no longer ends the session. Guide: [Debugging several processes](MULTI_PROCESS.md). GDB only.
 - **Up/Down in the GDB console while the program runs** — they are now ignored instead of printing `^[[A`.
 - **Crash when a session closed during a pane refresh** — fixed a nil-pointer panic on quit or debugger exit.
