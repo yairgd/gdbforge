@@ -743,13 +743,13 @@ flows:
       - { symbol: openConsole, pkg: internal/app, recv: "(*luaCtl)", name: openConsole, indent: 0 }
 
   - id: lua-pane-mode
-    title: Lua game pane ModeLua
-    keywords: [lua, pane, mode, on_key]
-    trigger: "Focus Lua script pane — ModeLua, DispatchKey to script hooks"
+    title: Lua pane keys
+    keywords: [lua, pane, on_key, normal mode]
+    trigger: "Key in a focused Lua pane — normal mode; keys no global binding takes go to on_key"
     backend: [both]
     chain:
-      - { symbol: enterMode, pkg: internal/app, recv: "(*luaCtl)", name: enterMode, indent: 0 }
-      - { symbol: handleKey, pkg: internal/app, recv: "(*luaCtl)", name: handleKey, indent: 1 }
+      - { symbol: handleNormalKey, pkg: internal/app, recv: "(*DebuggerApp)", name: handleNormalKey, indent: 0 }
+      - { symbol: HandleFocusKey, pkg: internal/gdbforge/widgets, recv: "(*LuaWidget)", name: HandleFocusKey, indent: 1 }
 
   # --- Inferior I/O & exec ---
   - id: inferior-external
