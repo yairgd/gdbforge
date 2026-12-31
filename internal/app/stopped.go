@@ -185,6 +185,8 @@ func (a *DebuggerApp) onGdbFrameSelected(fr debugger.FrameInfo) {
 	// Refresh call-stack list off-thread; re-present with the queried frame so
 	// Asm browse address stays aligned if the async record omitted addr.
 	go func() {
+		// Console `thread` / `inferior` also move GDB's current thread.
+		a.debugInfo.refreshThreads()
 		got, ok := a.fetchCurrentFrameFromGDB()
 		if !ok {
 			return

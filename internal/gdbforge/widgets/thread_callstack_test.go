@@ -365,3 +365,24 @@ func TestThreadWidgetHorizontalScrollKeys(t *testing.T) {
 		t.Fatalf("Left reset on move: %d", w.ViewportLeftForTest())
 	}
 }
+
+func TestThreadWidgetFollowsCurrent(t *testing.T) {
+	w := NewThreadWidget()
+	items := func(cur string) []models.ThreadInfo {
+		out := []models.ThreadInfo{{ID: "1"}, {ID: "2"}, {ID: "3"}}
+		for i := range out {
+			out[i].Current = out[i].ID == cur
+		}
+		return out
+	}
+	w.SetItems(items("1"))
+	w.SetItems(items("3"))
+	if w.Selected() != 2 {
+		t.Fatalf("selected row %d, want the new current thread", w.Selected())
+	}
+	w.SetSelectedRow(1)
+	w.SetItems(items("3"))
+	if w.Selected() != 1 {
+		t.Fatalf("selected row %d, want the browsed row kept", w.Selected())
+	}
+}

@@ -65,3 +65,11 @@ func TestParseStackInfoFrame(t *testing.T) {
 		t.Fatalf("got=%+v", fr)
 	}
 }
+
+func TestParseThreadInfoSkipsEarlierReply(t *testing.T) {
+	raw := `7^done,groups=[{id="i1",type="process",threads=[{id="9",target-id="Thread 9"}]}]` + "\n(gdb) \n" +
+		`8^done,threads=[{id="1",target-id="Thread 1",state="stopped"}],current-thread-id="1"` + "\n(gdb) \n"
+	if got := ParseThreadInfo(raw); len(got) != 1 || got[0].ID != "1" {
+		t.Fatalf("got %+v", got)
+	}
+}

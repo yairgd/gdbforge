@@ -14,7 +14,7 @@ type dlvHost interface {
 	ScheduleDebugInfoRefresh()
 	ScheduleStackRefresh()
 	DebugInfoSelectLevel(level int)
-	DebugInfoSyncCallStackViews()
+	DebugInfoSyncViews()
 	UpdateCodeAfterStop(stop *debugger.StopInfo) *widgets.CodeWidget
 	PaintBreakpointMarks()
 	syncFileListViews()
@@ -47,8 +47,9 @@ func (a *DebuggerApp) DebugInfoSelectLevel(level int) {
 	}
 }
 
-func (a *DebuggerApp) DebugInfoSyncCallStackViews() {
+func (a *DebuggerApp) DebugInfoSyncViews() {
 	if a != nil {
+		a.debugInfo.syncThreadViews()
 		a.debugInfo.syncCallStackViews()
 	}
 }

@@ -122,26 +122,31 @@ func (w *ThreadWidget) SetItems(items []models.ThreadInfo) {
 	if row >= 0 && row < len(w.items) {
 		prevID = w.items[row].ID
 	}
+	prevCur := currentThreadID(w.items)
 	w.items = append([]models.ThreadInfo(nil), items...)
 	w.ResetHorizontalPan()
+	// The highlight follows the debugger when its current thread moves (inferior switch).
+	if cur := currentThreadID(w.items); cur != prevCur || prevID == "" {
+		prevID = cur
+	}
 	sel := 0
-	if prevID != "" {
-		for i, it := range w.items {
-			if it.ID == prevID {
-				sel = i
-				break
-			}
-		}
-	} else {
-		for i, it := range w.items {
-			if it.Current {
-				sel = i
-				break
-			}
+	for i, it := range w.items {
+		if it.ID == prevID {
+			sel = i
+			break
 		}
 	}
 	w.SetSelectedRow(sel)
 	w.EnsureRowVisible()
+}
+
+func currentThreadID(items []models.ThreadInfo) string {
+	for _, it := range items {
+		if it.Current {
+			return it.ID
+		}
+	}
+	return ""
 }
 
 func (w *ThreadWidget) fillTable(t *termforge.Table) {
