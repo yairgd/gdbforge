@@ -117,7 +117,14 @@ func (b *GDBBackend) FetchBreakpoints(ctx context.Context, q Querier) ([]models.
 }
 
 func (b *GDBBackend) RefreshThreadsAndStack(ctx context.Context, q Querier, log LogFn) ([]models.ThreadInfo, []models.StackFrame, bool, bool) {
-	return ThreadsAndStack(ctx, GDB, q, log)
+	b.inferiorMu.Lock() // AssignInferiorTTY switches inferiors for a moment
+	defer b.inferiorMu.Unlock()
+	threads, frames, threadsOK, stackOK := ThreadsAndStack(ctx, GDB, q, log)
+	// -thread-info lists every process; the extra queries are needed only with several.
+	if threadsOK && b.Input != nil && b.Input.LiveCount() > 1 {
+		threads = currentInferiorThreads(ctx, q, threads)
+	}
+	return threads, frames, threadsOK, stackOK
 }
 
 func (b *GDBBackend) Complete(sess ptyx.Session, state *platform.AppState, text string) gdb.CompleteResult {

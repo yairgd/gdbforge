@@ -4,12 +4,19 @@ import (
 	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"regexp"
 	"strconv"
+	"strings"
 )
 
 var threadIDChunkRe = regexp.MustCompile(`\{id="`)
 
 // ParseThreadInfo extracts threads from -thread-info MI output.
 func ParseThreadInfo(raw string) []models.ThreadInfo {
+	// A capture can hold earlier replies too (-list-thread-groups also has threads): keep only ours.
+	start := strings.LastIndex(raw, "^done,threads=[")
+	if start < 0 {
+		return nil
+	}
+	raw, _, _ = strings.Cut(raw[start:], "\n")
 	currentID := extractQuotedField(raw, "current-thread-id")
 	var out []models.ThreadInfo
 	idxs := threadIDChunkRe.FindAllStringIndex(raw, -1)

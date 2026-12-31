@@ -83,6 +83,13 @@ func (m *GdbInputState) ExitCode(inferior int) string {
 	return m.exitCodes["i"+strconv.Itoa(inferior)]
 }
 
+// LiveCount is the number of started processes that have not exited.
+func (m *GdbInputState) LiveCount() int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return len(m.live)
+}
+
 func (m *GdbInputState) livePID() string {
 	m.mu.Lock()
 	defer m.mu.Unlock()

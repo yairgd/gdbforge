@@ -198,7 +198,7 @@ func (c *dlvCtl) onCodeRefresh(msg codeRefreshMsg) {
 		}
 	}
 	if msg.frame != nil {
-		h.DebugInfoSyncCallStackViews()
+		h.DebugInfoSyncViews()
 		h.DebugInfoSelectLevel(msg.frame.Level)
 		h.ShowFrameSource(*msg.frame)
 		h.RequestFrame()

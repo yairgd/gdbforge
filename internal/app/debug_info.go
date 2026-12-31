@@ -244,7 +244,7 @@ func (c *debugInfoCtl) refreshThreadsAndStack() (threadsOK, stackOK bool) {
 	defer cancel()
 
 	logFn := backend.LogFn(func(area, msg string) { h.LogError(area, msg) })
-	threads, frames, threadsOK, stackOK := h.Backend().RefreshThreadsAndStack(ctx, h.GdbMcp(), logFn)
+	threads, frames, threadsOK, stackOK := h.Backend().RefreshThreadsAndStack(ctx, c.refreshQuerier(ctx), logFn)
 	if threadsOK {
 		c.setThreadInfos(threads)
 		if len(threads) == 0 {
@@ -255,6 +255,30 @@ func (c *debugInfoCtl) refreshThreadsAndStack() (threadsOK, stackOK bool) {
 		c.setStackFrames(frames)
 	}
 	return threadsOK, stackOK
+}
+
+// refreshQuerier waits for each command's own reply on GDB, so the inferiors query running
+// at the same time cannot answer for -thread-info. Delve and kgdb keep the plain capture.
+func (c *debugInfoCtl) refreshQuerier(ctx context.Context) backend.Querier {
+	h := c.host
+	m := h.GdbMcp()
+	if h.Backend().Kind() != backend.GDB || (h.Debug() != nil && h.Debug().KgdbMode()) {
+		return m
+	}
+	return queryFunc(func(cmd string) (string, error) { return m.QueryToken(ctx, cmd, 3*time.Second) })
+}
+
+// refreshThreads updates the thread model for a selection made in the GDB console.
+func (c *debugInfoCtl) refreshThreads() {
+	h := c.host
+	if h == nil || h.GdbMcp() == nil || h.Backend() == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if threads, _, ok, _ := h.Backend().RefreshThreadsAndStack(ctx, c.refreshQuerier(ctx), nil); ok {
+		c.setThreadInfos(threads)
+	}
 }
 
 // activateCallStack selects a stack frame in GDB/Delve and shows its source.

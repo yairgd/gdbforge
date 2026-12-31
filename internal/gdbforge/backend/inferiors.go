@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/yairgd/gdbforge/internal/gdb/parse"
 	"github.com/yairgd/gdbforge/internal/gdbforge/models"
@@ -46,6 +47,34 @@ func (b *GDBBackend) ListInferiors(ctx context.Context, q Querier) ([]models.Inf
 		}
 	}
 	return items, true
+}
+
+// currentInferiorThreads keeps the threads of GDB's current inferior, all of them when
+// GDB cannot tell.
+func currentInferiorThreads(ctx context.Context, q Querier, all []models.ThreadInfo) []models.ThreadInfo {
+	raw, err := q.Query(ctx, `-data-evaluate-expression "$_inferior"`)
+	if err != nil {
+		return all
+	}
+	value, ok := parse.MIEvaluateValue(raw)
+	if !ok {
+		return all
+	}
+	raw, err = q.Query(ctx, "-list-thread-groups i"+value)
+	if err != nil || !strings.Contains(raw, "^done,threads=[") {
+		return all
+	}
+	own := map[string]bool{}
+	for _, t := range parse.ParseThreadInfo(raw) {
+		own[t.ID] = true
+	}
+	var out []models.ThreadInfo
+	for _, t := range all {
+		if own[t.ID] {
+			out = append(out, t)
+		}
+	}
+	return out
 }
 
 // SelectInferior switches to an inferior that has no thread to select.
