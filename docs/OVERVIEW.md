@@ -92,20 +92,20 @@ gdbforge is an external front-end: GDB remains the debugger, and MI keeps the so
 | Aspect | **cgdb** | **gdb TUI** (`layout src`) | **gdbforge** |
 |--------|----------|----------------------------|--------------|
 | **UI toolkit** | ncurses | readline + ANSI (limited layout) | tcell + custom Grid (via termforge) |
-| **Layout** | Fixed source/console panes, configurable sizes | Single source + status; no splits | Recursive split tree (`:vs`, `:split`, named layouts) |
+| **Layout** | Fixed source/console panes, configurable sizes | Predefined or `tui new-layout` windows | Recursive split tree (`:vs`, `:split`, named layouts) |
 | **Tabs** | No | No | One tab only (no tab bar yet) |
 | **Command entry** | GDB console in dedicated window | Integrated in TUI | `:` command line with Tab completion, plus the GDB console pane |
 | **Program I/O** | Shares the terminal with the debugger | Shares the terminal with GDB | Dedicated `:b io` pane, or a separate terminal emulator |
 | **List views** | Breakpoint and other info via GDB commands | None | Breakpoints, threads, and call stack as panes that refresh on stop |
 | **Assembly view** | Via GDB commands | Dedicated window (`layout asm`) | Assembly pane (`:b asm`) — GDB backend only |
 | **Register / memory views** | Via GDB commands | Register window (`layout regs`) | Via GDB commands only — no pane yet |
-| **Extensibility** | Limited | GDB Python, no UI hooks | Lua scripting (`gdbforge.*`); API not yet frozen |
+| **Extensibility** | Limited | GDB Python, including custom TUI windows | Lua scripting (`gdbforge.*`); API not yet frozen |
 | **Backends** | GDB only | GDB only | GDB, Delve and Python (`-g gdb\|dlv\|py`); no native OpenOCD adapter |
 | **Rendering** | ncurses direct | Minimal | Widget → Canvas → Grid → tcell, with an incremental cell diff |
 | **Language** | C | C (GDB internals) | Go |
 | **Maturity** | Mature; packaged by most distributions | Mature; shipped inside GDB itself | v1.x releases since August 2026; small contributor base |
 
-The three tools overlap heavily and each is better at different things. The GDB TUI needs no installation at all and has a register window gdbforge lacks. cgdb is far more battle-tested and is packaged by most distributions. gdbforge adds arbitrary splits, a separate pane for the program's own I/O, list views for breakpoints, threads and the call stack, a Delve backend, and Lua scripting for target bring-up.
+The three tools overlap heavily and each is better at different things. The GDB TUI needs no installation at all and has a register window gdbforge lacks. cgdb is far more battle-tested and is packaged by most distributions. gdbforge adds interactive splits, a separate pane for the program's own I/O, list views for breakpoints, threads and the call stack, a Delve backend, and Lua scripting for target bring-up.
 
 ### What gdbforge preserves from cgdb
 

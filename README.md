@@ -10,7 +10,11 @@
 
 # gdbforge
 
-**gdbforge** is a Vim-inspired multi-pane GDB TUI front-end (with optional Delve and Python backends). It keeps the debugger's power in the TTY and adds a workspace for source, console, IO, threads, call stack, and breakpoints — with modes, a `:` command line, mouse/clipboard, and Lua automation.
+**gdbforge** is a Vim-inspired **GDB TUI frontend**: a terminal-based debugger for Linux and macOS, with optional Delve and Python backends. It keeps the debugger's power in the TTY and adds a workspace for source, console, IO, threads, call stack, and breakpoints — with modes, a `:` command line, mouse/clipboard, and Lua automation for embedded debugging.
+
+It is not [GDB's built-in TUI](docs/FAQ.md#how-is-gdbforge-different-from-gdbs-built-in-tui): gdbforge is a separate program that runs GDB and drives it over GDB/MI.
+
+**Documentation:** <https://yairgd.github.io/gdbforge/>
 
 ## Typical use cases
 
@@ -146,7 +150,7 @@ Import rules for this repo: [`docs/DEPENDENCIES.md`](docs/DEPENDENCIES.md)
 ## What you get
 
 - Named layouts (`:layout wide`, `panels`, `default`, `classic`, `inferiors`) and splits (`:vs` / `:split`)
-- [Several processes in one GDB session](docs/MULTI_PROCESS.md): forks or separate programs, listed in an Inferiors pane
+- [GDB multi-inferior debugging](docs/MULTI_PROCESS.md), several processes in one session: forks or separate programs, listed in an Inferiors pane
 - Code (or startup logo), GDB/dlv console, IO, Threads, Call Stack, Breakpoints
 - In-app manual: `:help` or `:b help` (full text: [docs/USER_GUIDE.md](docs/USER_GUIDE.md))
 - Space to toggle breakpoints; YAML persist under `./.gdbforge/breakpoints.yaml`

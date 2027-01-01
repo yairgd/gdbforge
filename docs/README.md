@@ -1,18 +1,23 @@
 ---
-title: gdbforge — GDB TUI Front-End for Embedded, Kernel and Linux Debugging
-description: "gdbforge is a terminal (TUI) frontend for GDB: source, console, threads and breakpoints in Vim-style panes. Debug MCU firmware, embedded Linux and the kernel via OpenOCD, J-Link, gdbserver or kgdb."
+title: gdbforge — GDB TUI Frontend for Linux and Embedded Debugging
+description: "gdbforge is a GDB TUI frontend: a terminal-based debugger for Linux with source, breakpoint, thread and call-stack panes, for embedded, kernel and application debugging."
 ---
 
-# gdbforge — a TUI front-end for GDB
+# gdbforge — a GDB TUI frontend for the terminal
 
 **Debug MCU firmware, embedded Linux apps, the Linux kernel and desktop programs from one
 terminal — one command from target to breakpoint.**
 { .gf-tagline }
 
-GDB stays the debugger. gdbforge is a keyboard-driven, multi-pane GDB TUI front-end —
-source, the real GDB console, program I/O, threads, call stack and breakpoints on one
-screen — and one `:lua` command brings the target up: it starts OpenOCD, the J-Link GDB
-Server, `gdbserver` over SSH, or kgdb, and attaches.
+gdbforge is a **GDB TUI frontend** for Linux and macOS: a keyboard-driven, terminal-based
+debugger with source, the real GDB console, program I/O, threads, call stack and
+breakpoints on one screen. GDB stays the debugger. For embedded debugging, one `:lua`
+command brings the target up: it starts OpenOCD, the J-Link GDB Server, `gdbserver` over
+SSH, or kgdb, and attaches.
+
+It is a separate program, not [GDB's built-in TUI](FAQ.md#how-is-gdbforge-different-from-gdbs-built-in-tui)
+(`layout src`, `Ctrl-X A`): gdbforge runs GDB and talks to it over GDB/MI, adding its own
+panes around the normal GDB console.
 
 **Built for:** Linux desktop applications · applications on embedded Linux boards ·
 the Linux kernel and its modules · firmware on any MCU that OpenOCD or the J-Link GDB
@@ -40,6 +45,8 @@ samples: [`examples/stack_demo.c`](https://github.com/yairgd/gdbforge/blob/main/
 
 ## Why gdbforge
 
+How this GDB terminal frontend compares with GDB's own TUI, cgdb and IDEs:
+
 | | **gdbforge** | **cgdb** | **GDB TUI** | **Vitis / Eclipse** | **VS Code + Cortex-Debug** |
 |---|---|---|---|---|---|
 | Terminal-native | Yes | Yes | Yes | No — desktop GUI | No — runs inside VS Code |
@@ -50,7 +57,7 @@ samples: [`examples/stack_demo.c`](https://github.com/yairgd/gdbforge/blob/main/
 | Breakpoint, thread and call-stack views | Panes that refresh on every stop | Via GDB commands | No | Yes | Yes |
 | Register and memory views | Not yet — GDB commands in the console | Via GDB commands | Register window | Yes | Yes |
 | kgdb workflow | `:lua kgdb_uart` — one UART with kdmx; also two UARTs or Ethernet | Manual GDB commands | Manual GDB commands | — <!-- TODO verify --> | — <!-- TODO verify --> |
-| Scriptable | Lua (`gdbforge.*`); API not frozen yet | Limited | GDB Python, no UI hooks | — <!-- TODO verify --> | — <!-- TODO verify --> |
+| Scriptable | Lua (`gdbforge.*`); API not frozen yet | Limited | GDB Python, including custom TUI windows | — <!-- TODO verify --> | — <!-- TODO verify --> |
 
 If you want register and peripheral views today, an IDE is the better fit; if you want
 plain GDB in a terminal, cgdb and the GDB TUI are smaller and more mature. gdbforge is for
@@ -69,6 +76,7 @@ workspace. More detail: [FAQ](FAQ.md#how-is-gdbforge-different-from-cgdb) ·
 | **STM32 firmware** — bare-metal, Zephyr, or FreeRTOS | `:lua nucleo_f429zi` — ST-Link + OpenOCD or J-Link over SWD, stop at `main` | [STM32 and Zephyr](STM32_DEBUG.md) |
 | **Zynq UltraScale+ MPSoC** Cortex-A53 / Cortex-R5 | `:lua r5_baremetal_jlink` — J-Link GDB Server or OpenOCD + Digilent HS2 | [Zynq MPSoC](MPSOC_DEBUG.md) |
 | The **Linux kernel** or a loadable module | `:lua kgdb_uart` — kgdb over one UART with kdmx, two UARTs, or Ethernet | [Kernel and kgdb](KERNEL_KGDB.md) |
+| **Several processes** in one GDB session (GDB multi-inferior debugging) | Inferiors pane and an IO tab per process. Newer than v1.3.0: [build from source](#install) | [Several processes](MULTI_PROCESS.md) |
 | A **Python script**, module or pytest test | `gdbforge -g py script.py` — debugpy over DAP, `(py)` console evaluates Python in the paused frame | [Python debugging](PYTHON_DEBUG.md) |
 | A **Go program**, including one with its own TUI | `gdbforge -g dlv ./prog`, `:lua dlv_ext_port` for a separate terminal | [FAQ — Go and Delve](FAQ.md#can-i-debug-go-programs) |
 
@@ -192,7 +200,7 @@ Full key and command reference: [User guide](USER_GUIDE.md) · common setup ques
 ## Demos by use case
 
 Every screencast below is a recording of a real session. The Cortex-R5 demo is at the
-[top of this page](#gdbforge--a-tui-front-end-for-gdb).
+[top of this page](#gdbforge--a-gdb-tui-frontend-for-the-terminal).
 
 ### Embedded and bare-metal firmware
 

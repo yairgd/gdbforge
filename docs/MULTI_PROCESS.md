@@ -1,6 +1,6 @@
 ---
-title: Debugging several processes
-description: Debug forked processes or several programs in one GDB session with GDB inferiors and the gdbforge Inferiors pane.
+title: GDB Multi-Inferior Debugging — Several Processes in One Session
+description: GDB multi-inferior debugging in the terminal — debug forked processes or several programs in one session with the gdbforge Inferiors pane.
 ---
 
 # Debugging several processes (GDB inferiors)

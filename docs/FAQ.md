@@ -21,9 +21,9 @@ Coming from cgdb, the everyday equivalents are `:b gdb` for the console, `:edit`
 
 ## How is gdbforge different from GDB's built-in TUI?
 
-GDB's TUI (`layout src`, `Ctrl-X A`) draws source, assembly, and register windows inside GDB itself, from a fixed set of layouts sized with `winheight`. It has no arbitrary splits, no separate window for the program's own stdin/stdout, and no breakpoint, thread, or call-stack list views.
+GDB's TUI (`layout src`, `Ctrl-X A`) is the text user interface built into GDB: it draws source, assembly, and register windows inside GDB itself, using predefined layouts or ones you define with `tui new-layout`. It has no separate window for the program's own stdin/stdout, and no built-in breakpoint, thread, or call-stack list windows.
 
-gdbforge stays outside GDB and drives it over **MI2 on a second UI channel** (`new-ui mi2`), so the source view and list panes follow `*stopped` records while the console remains a normal interactive GDB session. Details: [DEBUGGER_INTEGRATION.md](DEBUGGER_INTEGRATION.md).
+gdbforge is a separate GDB frontend: it stays outside GDB and drives it over **MI2 on a second UI channel** (`new-ui mi2`), so the source view and list panes follow `*stopped` records while the console remains a normal interactive GDB session. Details: [DEBUGGER_INTEGRATION.md](DEBUGGER_INTEGRATION.md).
 
 Two things the TUI has going for it: it is already inside every GDB install, so there is nothing to download, and it has a register window, which gdbforge does not have a pane for yet (`:gdb info registers` prints to the console instead). Assembly is covered on both sides — gdbforge has an assembly pane (`:b asm`, `:layout <name> asm`), though only under the GDB backend.
 
