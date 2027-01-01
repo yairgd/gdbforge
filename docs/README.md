@@ -1,15 +1,15 @@
 ---
-title: gdbforge — Terminal Debugger for Embedded, Kernel and Linux Targets
-description: Debug MCU firmware, embedded Linux apps, the Linux kernel and desktop programs from one terminal. gdbforge is a keyboard-driven, multi-pane GDB front-end that also automates target bring-up with OpenOCD, J-Link, gdbserver and kgdb.
+title: gdbforge — GDB TUI Front-End for Embedded, Kernel and Linux Debugging
+description: "gdbforge is a terminal (TUI) frontend for GDB: source, console, threads and breakpoints in Vim-style panes. Debug MCU firmware, embedded Linux and the kernel via OpenOCD, J-Link, gdbserver or kgdb."
 ---
 
-# gdbforge
+# gdbforge — a TUI front-end for GDB
 
 **Debug MCU firmware, embedded Linux apps, the Linux kernel and desktop programs from one
 terminal — one command from target to breakpoint.**
 { .gf-tagline }
 
-GDB stays the debugger. gdbforge is a keyboard-driven, multi-pane front-end around it —
+GDB stays the debugger. gdbforge is a keyboard-driven, multi-pane GDB TUI front-end —
 source, the real GDB console, program I/O, threads, call stack and breakpoints on one
 screen — and one `:lua` command brings the target up: it starts OpenOCD, the J-Link GDB
 Server, `gdbserver` over SSH, or kgdb, and attaches.
@@ -192,7 +192,7 @@ Full key and command reference: [User guide](USER_GUIDE.md) · common setup ques
 ## Demos by use case
 
 Every screencast below is a recording of a real session. The Cortex-R5 demo is at the
-[top of this page](#gdbforge).
+[top of this page](#gdbforge--a-tui-front-end-for-gdb).
 
 ### Embedded and bare-metal firmware
 

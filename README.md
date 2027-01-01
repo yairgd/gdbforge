@@ -10,7 +10,7 @@
 
 # gdbforge
 
-**gdbforge** is a Vim-inspired multi-pane terminal front-end for GDB (and optionally Delve and Python). It keeps the debugger's power in the TTY and adds a workspace for source, console, IO, threads, call stack, and breakpoints — with modes, a `:` command line, mouse/clipboard, and Lua automation.
+**gdbforge** is a Vim-inspired multi-pane GDB TUI front-end (with optional Delve and Python backends). It keeps the debugger's power in the TTY and adds a workspace for source, console, IO, threads, call stack, and breakpoints — with modes, a `:` command line, mouse/clipboard, and Lua automation.
 
 ## Typical use cases
 

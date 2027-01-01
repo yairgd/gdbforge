@@ -1,5 +1,5 @@
 site_name: gdbforge
-site_description: Debug MCU firmware, embedded Linux apps, the Linux kernel and desktop programs from one terminal. gdbforge is a keyboard-driven, multi-pane GDB front-end that automates target bring-up with OpenOCD, J-Link, gdbserver and kgdb — and drives Delve for Go and debugpy for Python.
+site_description: "gdbforge is a terminal (TUI) frontend for GDB: source, console, threads and breakpoints in Vim-style panes. Debug MCU firmware, embedded Linux and the kernel via OpenOCD, J-Link, gdbserver or kgdb. Also drives Delve for Go and debugpy for Python."
 site_url: https://yairgd.github.io/gdbforge/
 repo_url: https://github.com/yairgd/gdbforge
 repo_name: yairgd/gdbforge

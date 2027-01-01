@@ -1,5 +1,5 @@
 ---
-title: gdbforge Overview — Goals, Motivation, and How It Compares
+title: gdbforge vs cgdb and GDB TUI — Overview and Comparison
 description: Goals, motivation, and design direction of gdbforge, including a factual feature comparison with cgdb and the GDB TUI.
 ---
 
