@@ -29,9 +29,7 @@ type codeRefreshMsg struct {
 	frame *models.StackFrame
 }
 
-type breakpointsUIMsg struct {
-	items []models.BreakInfo // fresh -break-list result
-}
+type breakpointsUIMsg struct{} // the reported list changed
 
 type debugInfoUIMsg struct {
 	stackOnly bool // kgdb: Call Stack only — skip asm/code side effects

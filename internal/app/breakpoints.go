@@ -113,6 +113,8 @@ func (c *breakCtl) applyBreakIntent(intent models.BreakIntent) {
 		} else {
 			be.ClearBreakpointAt(env, intent.File, intent.Line, intent.Number)
 		}
+	case models.IntentEnableByNumber:
+		be.EnableBreakpoint(env, intent.Number)
 	default:
 		return
 	}
@@ -439,21 +441,24 @@ func (c *breakCtl) fetchInfos() ([]models.BreakInfo, bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
 	items, ok := h.Backend().FetchBreakpoints(ctx, h.GdbMcp())
+	if ok {
+		h.Processes().SetBreakpoints(items)
+	}
 	return items, ok
 }
 
-// postBreakInfos hands a worker's result to the UI thread: applying it rewrites widget rows.
-func (c *breakCtl) postBreakInfos(items []models.BreakInfo) {
+// postBreakInfos tells the UI thread the reported list changed: merging it rewrites widget rows.
+func (c *breakCtl) postBreakInfos() {
 	h := c.host
 	if h == nil {
 		return
 	}
 	scr := h.Screen()
 	if scr == nil { // no event loop (tests)
-		c.applyBreakInfos(items)
+		c.onBreakpointsUI(breakpointsUIMsg{})
 		return
 	}
-	_ = scr.PostEvent(tcell.NewEventInterrupt(breakpointsUIMsg{items: items}))
+	_ = scr.PostEvent(tcell.NewEventInterrupt(breakpointsUIMsg{}))
 }
 
 // refreshAfterStop re-queries live breakpoints after *stopped.
@@ -466,18 +471,17 @@ func (c *breakCtl) refreshAfterStop() {
 		if attempt > 0 {
 			time.Sleep(40 * time.Millisecond)
 		}
-		items, ok := c.fetchInfos()
-		if !ok {
+		if _, ok := c.fetchInfos(); !ok {
 			continue
 		}
-		c.postBreakInfos(items)
+		c.postBreakInfos()
 		return
 	}
 }
 
 func (c *breakCtl) runRefresh() {
-	if items, ok := c.fetchInfos(); ok {
-		c.postBreakInfos(items)
+	if _, ok := c.fetchInfos(); ok {
+		c.postBreakInfos()
 	}
 }
 
@@ -572,13 +576,16 @@ func (c *breakCtl) onBreakpointActivateMsg(msg events.BreakpointActivateMsg) {
 	}
 }
 
-func (c *breakCtl) onBreakpointsUI(msg breakpointsUIMsg) {
-	if c.list != nil {
-		c.applyBreakInfos(msg.items)
+func (c *breakCtl) onBreakpointsUI(_ breakpointsUIMsg) {
+	h := c.host
+	if h == nil {
+		return
 	}
-	if h := c.host; h != nil {
-		h.RequestFrame()
+	// No tree (client gone) is not an empty list.
+	if procs := h.Processes(); c.list != nil && procs != nil {
+		c.applyBreakInfos(procs.Breakpoints())
 	}
+	h.RequestFrame()
 }
 
 // maybeBreakMain inserts a default entry breakpoint when AppState.BreakMain is set.

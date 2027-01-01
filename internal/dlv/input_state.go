@@ -322,8 +322,6 @@ func MapBreakCmd(cmd string) string {
 	switch {
 	case strings.HasPrefix(cmd, "-break-delete "):
 		return "clear " + strings.TrimSpace(strings.TrimPrefix(cmd, "-break-delete "))
-	case strings.HasPrefix(cmd, "disable "):
-		return "clear " + strings.TrimSpace(strings.TrimPrefix(cmd, "disable "))
 	case strings.HasPrefix(cmd, "clear "):
 		arg := strings.TrimSpace(strings.TrimPrefix(cmd, "clear "))
 		if arg == "" {

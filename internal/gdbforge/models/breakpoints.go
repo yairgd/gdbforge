@@ -6,7 +6,8 @@ import (
 )
 
 // BreakpointList is the shared breakpoint model for GUI and MCP/AI.
-// It keeps disabled rows that are absent from GDB. Controllers send the
+// A row with Number > 0 is the debugger's; Number 0 is the app's own (disabled in
+// the pane, or added and not yet reported). Controllers send the
 // returned BreakIntent to the backend; views only display Items().
 type BreakpointList struct {
 	items []BreakInfo
@@ -74,14 +75,17 @@ func (b *BreakpointList) HasEnabledAt(file string, line int) bool {
 	return false
 }
 
-// MergeFromGDB syncs live GDB breakpoints without dropping locally disabled rows.
+// MergeFromGDB syncs the debugger's breakpoints, keeping rows disabled in the pane.
 func (b *BreakpointList) MergeFromGDB(gdbItems []BreakInfo) {
 	if b == nil {
 		return
 	}
 	gdbByKey := make(map[string]BreakInfo, len(gdbItems))
 	for _, g := range gdbItems {
-		g.Enabled = true
+		// One row per location: an enabled breakpoint there wins, since it still stops.
+		if prev, ok := gdbByKey[breakKey(g)]; ok && prev.Enabled && !g.Enabled {
+			continue
+		}
 		gdbByKey[breakKey(g)] = g
 	}
 
@@ -94,8 +98,7 @@ func (b *BreakpointList) MergeFromGDB(gdbItems []BreakInfo) {
 			placed[k] = true
 			continue
 		}
-		if !local.Enabled {
-			local.Number = 0
+		if !local.Enabled && local.Number == 0 {
 			out = append(out, local)
 		}
 	}
@@ -104,8 +107,7 @@ func (b *BreakpointList) MergeFromGDB(gdbItems []BreakInfo) {
 		if placed[k] {
 			continue
 		}
-		g.Enabled = true
-		out = append(out, g)
+		out = append(out, gdbByKey[k])
 		placed[k] = true
 	}
 	b.items = out
@@ -132,7 +134,8 @@ func breakIntentInsert(it BreakInfo) BreakIntent {
 	return BreakIntent{Kind: IntentInsert, File: it.File, Line: it.Line, Addr: it.Addr}
 }
 
-// ToggleEnableAt disables (delete from GDB, keep row) or re-enables (break).
+// ToggleEnableAt disables (delete from GDB, keep row) or re-enables: by number when
+// the debugger still has the breakpoint, else a new break.
 // Returns the semantic intent to send, or false if nothing to do.
 func (b *BreakpointList) ToggleEnableAt(index int) (intent BreakIntent, ok bool) {
 	if b == nil || index < 0 || index >= len(b.items) {
@@ -148,17 +151,20 @@ func (b *BreakpointList) ToggleEnableAt(index int) (intent BreakIntent, ok bool)
 	}
 	it.Enabled = true
 	b.items[index] = it
+	if it.Number > 0 {
+		return BreakIntent{Kind: IntentEnableByNumber, Number: it.Number, File: it.File, Line: it.Line, Addr: it.Addr}, true
+	}
 	return breakIntentInsert(it), true
 }
 
-// DeleteAt removes the row and returns a delete/clear intent when enabled.
+// DeleteAt removes the row and returns a delete/clear intent when the debugger has it.
 func (b *BreakpointList) DeleteAt(index int) (intent BreakIntent, ok bool) {
 	if b == nil || index < 0 || index >= len(b.items) {
 		return BreakIntent{}, false
 	}
 	it := b.items[index]
 	var out BreakIntent
-	if it.Enabled {
+	if it.Enabled || it.Number > 0 {
 		out = breakIntentClear(it)
 	}
 	b.items = append(b.items[:index], b.items[index+1:]...)
@@ -207,6 +213,9 @@ func (b *BreakpointList) ToggleInsertClear(file string, line int) (intent BreakI
 		b.removeAtFileLine(file, line)
 		return BreakIntent{Kind: IntentClear, File: file, Line: line}, true
 	}
+	if i := b.IndexOfFileLine(file, line); i >= 0 && b.items[i].Number > 0 && !b.items[i].Enabled {
+		return b.ToggleEnableAt(i)
+	}
 	b.items = append(b.items, BreakInfo{
 		File:    file,
 		Line:    line,
@@ -227,9 +236,7 @@ func (b *BreakpointList) ToggleInsertClearAddr(addr string) (intent BreakIntent,
 			b.items = append(b.items[:idx], b.items[idx+1:]...)
 			return intent, true
 		}
-		it.Enabled = true
-		b.items[idx] = it
-		return breakIntentInsert(it), true
+		return b.ToggleEnableAt(idx)
 	}
 	b.items = append(b.items, BreakInfo{
 		Addr:    addr,

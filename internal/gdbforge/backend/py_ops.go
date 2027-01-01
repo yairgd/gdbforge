@@ -36,6 +36,12 @@ func (b *PYBackend) DisableBreakpoint(_ CommandEnv, number int) {
 	}
 }
 
+func (b *PYBackend) EnableBreakpoint(_ CommandEnv, number int) {
+	if c := b.client(); c != nil {
+		_ = c.EnableBreak(number, true)
+	}
+}
+
 func (b *PYBackend) SetBreakpointCondition(_ CommandEnv, number int, cond string) {
 	if c := b.client(); c != nil {
 		_ = c.SetCondition(number, cond)

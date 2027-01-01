@@ -7,6 +7,7 @@ const (
 	IntentInsert BreakIntentKind = iota
 	IntentClear
 	IntentDeleteByNumber
+	IntentEnableByNumber // the debugger still has it, disabled
 )
 
 // BreakIntent is a semantic breakpoint action (no protocol command strings).

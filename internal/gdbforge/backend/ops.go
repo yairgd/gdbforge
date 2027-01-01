@@ -150,10 +150,25 @@ func (b *DLVBackend) DisableBreakpoint(env CommandEnv, number int) {
 	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
 		return
 	}
-	if b.disableBreakpointRPC(number) {
+	if b.setBreakpointDisabledRPC(number, true) {
 		return
 	}
 	b.SendMappedBreak(env, BreakDisableNum(DLV, number))
+}
+
+// EnableBreakpoint enables by number.
+func (b *GDBBackend) EnableBreakpoint(env CommandEnv, number int) {
+	b.SendMappedBreak(env, BreakEnableNum(GDB, number))
+}
+
+func (b *DLVBackend) EnableBreakpoint(env CommandEnv, number int) {
+	if b.targetBusy() { // Delve answers breakpoint RPCs only after a stop
+		return
+	}
+	if b.setBreakpointDisabledRPC(number, false) {
+		return
+	}
+	b.SendMappedBreak(env, BreakEnableNum(DLV, number))
 }
 
 // SetBreakpointCondition sets condition on breakpoint number.

@@ -212,9 +212,14 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 
 	case strings.HasPrefix(line, "=breakpoint-created"),
 		strings.HasPrefix(line, "=breakpoint-deleted"):
-		// Structural changes only. Ignore =breakpoint-modified (hit counts on
-		// "n"/continue) — those raced -break-list and desynced the widgets.
 		out.BreakpointsChanged = true
+
+	case strings.HasPrefix(line, "=breakpoint-modified"):
+		// At a stop this is "disable N" and the like. While running it is a hit
+		// count ("n"/continue), which raced -break-list and desynced the widgets.
+		if !m.running {
+			out.BreakpointsChanged = true
+		}
 
 	case strings.HasPrefix(line, "=thread-group-added"),
 		strings.HasPrefix(line, "=thread-group-removed"):

@@ -13,6 +13,7 @@ type Session struct {
 	mu        sync.RWMutex
 	inferiors map[int]*Inferior // by debugger number: 1 = i1; Delve and Python have only 1
 	current   int
+	breaks    []BreakInfo // debugger-wide, not per inferior
 }
 
 // Inferior is one process slot of the debugger.
@@ -31,6 +32,26 @@ type Thread struct {
 // NewSession holds inferior 1, which every debugger starts with.
 func NewSession() *Session {
 	return &Session{inferiors: map[int]*Inferior{1: {Info: InferiorInfo{ID: 1}}}, current: 1}
+}
+
+// SetBreakpoints records the debugger's breakpoint list.
+func (s *Session) SetBreakpoints(items []BreakInfo) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.breaks = slices.Clone(items)
+}
+
+// Breakpoints is the last list the debugger reported.
+func (s *Session) Breakpoints() []BreakInfo {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return slices.Clone(s.breaks)
 }
 
 // inferior returns num's entry, adding it. The caller holds mu.

@@ -11,6 +11,7 @@ Release history for gdbforge. Binaries for each version are on the
 
 ## Unreleased
 
+- **Breakpoints disabled in the console show as disabled** — `disable N` / `enable N` typed in the GDB console now updates the Breakpoints pane and gutters, and breakpoints restored as disabled from `breakpoints.yaml` no longer show as enabled. Enabling such a breakpoint re-enables it instead of adding a second one, and deleting it removes it from the debugger.
 - **Ctrl-Z with several processes** — it now signals the current inferior's process, not the most recently started one.
 - **Breakpoints with several locations** — `list_breakpoints` (MCP and REST) no longer reports the whole breakpoint as disabled when one location is disabled.
 - **GDB error messages with escapes** — line breaks and non-ASCII text in an error now show correctly in the console instead of as `n` and `303251`.

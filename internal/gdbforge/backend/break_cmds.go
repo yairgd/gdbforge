@@ -37,12 +37,25 @@ func BreakDeleteNum(kind Kind, number int) string {
 	return fmt.Sprintf("-break-delete %d", number)
 }
 
-// BreakDisableNum disables breakpoint by number (GDB MI / Delve CLI).
+// BreakDisableNum disables breakpoint by number. Delve's CLI has only "toggle",
+// so send it for a breakpoint known to be enabled.
 func BreakDisableNum(kind Kind, number int) string {
+	return breakStateNum(kind, "disable", number)
+}
+
+// BreakEnableNum enables breakpoint by number; for Delve, one known to be disabled.
+func BreakEnableNum(kind Kind, number int) string {
+	return breakStateNum(kind, "enable", number)
+}
+
+func breakStateNum(kind Kind, verb string, number int) string {
 	if number < 1 {
 		return ""
 	}
-	return fmt.Sprintf("disable %d", number)
+	if kind == DLV {
+		verb = "toggle"
+	}
+	return fmt.Sprintf("%s %d", verb, number)
 }
 
 // BreakConditionNum sets a conditional breakpoint.

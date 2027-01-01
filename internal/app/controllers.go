@@ -21,6 +21,7 @@ import (
 // DebuggerApp implements it; breakCtl must not depend on *DebuggerApp.
 type breakHost interface {
 	Backend() backend.Backend
+	Processes() *models.Session
 	Session() ptyx.Session
 	State() *platform.AppState
 	Debug() *debugstate.State

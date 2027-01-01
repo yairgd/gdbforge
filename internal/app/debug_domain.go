@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/yairgd/gdbforge/internal/gdbforge/domain"
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 )
 
 // appDebugDomain exposes DebuggerApp shared models to peer controllers (AI).
@@ -102,10 +103,19 @@ func (d appDebugDomain) ClearBreakpoint(file string, line int) error {
 	if list == nil {
 		return fmt.Errorf("no breakpoint model")
 	}
-	if !list.HasEnabledAt(file, line) {
+	var intent models.BreakIntent
+	var ok bool
+	if list.HasEnabledAt(file, line) {
+		intent, ok = list.ToggleInsertClear(file, line)
+	} else if i := list.IndexOfFileLine(file, line); i >= 0 {
+		// Disabled in the debugger ("disable N"): it still has to be deleted there.
+		if it, _ := list.At(i); it.Number < 1 {
+			return nil
+		}
+		intent, ok = list.DeleteAt(i)
+	} else {
 		return nil
 	}
-	intent, ok := list.ToggleInsertClear(file, line)
 	if !ok {
 		return fmt.Errorf("could not clear breakpoint")
 	}

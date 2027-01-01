@@ -87,6 +87,7 @@ type Backend interface {
 	ClearBreakpointAt(env CommandEnv, file string, line int, number int)
 	ClearBreakpointAddr(env CommandEnv, addr string, number int)
 	DisableBreakpoint(env CommandEnv, number int)
+	EnableBreakpoint(env CommandEnv, number int)
 	SetBreakpointCondition(env CommandEnv, number int, cond string)
 	InsertBreakpointAddr(env CommandEnv, addr string)
 	InsertDefaultBreakMain(env CommandEnv)

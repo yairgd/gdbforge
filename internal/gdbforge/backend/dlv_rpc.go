@@ -407,13 +407,13 @@ func (b *DLVBackend) clearBreakpointRPC(file string, line int, addr string, numb
 	return false
 }
 
-func (b *DLVBackend) disableBreakpointRPC(number int) bool {
+func (b *DLVBackend) setBreakpointDisabledRPC(number int, disabled bool) bool {
 	c := b.rpcClient()
 	if c == nil || number < 1 {
 		return false
 	}
 	bp, err := c.RPC.GetBreakpoint(number)
-	if err != nil || bp == nil || bp.Disabled {
+	if err != nil || bp == nil || bp.Disabled == disabled {
 		return err == nil
 	}
 	_, err = c.RPC.ToggleBreakpoint(number)

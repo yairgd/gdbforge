@@ -156,7 +156,7 @@ func TestConfirmGateObserve(t *testing.T) {
 func TestMapBreakCmd(t *testing.T) {
 	tests := []struct{ in, want string }{
 		{"-break-delete 3", "clear 3"},
-		{"disable 2", "clear 2"},
+		{"toggle 2", "toggle 2"},
 		{"clear 4", "clear 4"},
 		{"clear main.go:10", "clearall main.go:10"},
 		{"break main.go:10", "break main.go:10"},

@@ -415,7 +415,7 @@ Services communicate with the outside world. They publish events through the eve
 | Service | Application |
 |---------|-------------|
 | `backend.Backend` | GDB vs Delve policy — **owned by `DebuggerApp`**; wraps `gdb.GDBClient` or `dlv.Client` |
-| `models.Session` | The debugger's processes by number, each with its stdio PTY, threads and call stack. Owned by the client, read through `Backend.Processes()`; only one stack is kept |
+| `models.Session` | The debugger's processes by number, each with its stdio PTY, threads and call stack, and the reported breakpoints. Owned by the client, read through `Backend.Processes()`; only one stack is kept |
 | `ptyx.Session` (`app.GDB()`) | Shared debugger session (name is historical; works for `-g dlv` too) |
 | `execcli.ExecClient` | Vim-style `:!` shell / SSH PTYs — owned by `DebuggerApp` |
 | `mcp.GdbMcpService` | In-app `:AI` / tool access to the live `Session` (`app.GDB()`) |
@@ -445,7 +445,7 @@ Widgets **never subscribe directly to external services**. Models own applicatio
 Examples:
 
 ```text
-Backend / MCP     →  breakCtl.list (BreakpointList)  →  BreakpointWidget + Code/Asm gutters
+Backend / MCP     →  models.Session  →  breakCtl.list (BreakpointList)  →  BreakpointWidget + Code/Asm gutters
 Backend           →  consoleCtl                      →  GDBWidget (paint + OnSubmit)
 Backend           →  debugInfoCtl (CallStack/Threads) → CallStackWidget / ThreadWidget
 Backend           →  asmCtl (AssemblyList)           → AssemblyWidget (when supported)
@@ -836,7 +836,7 @@ flowchart TD
 | Model | `models/breakpoints.go` `ToggleInsertClear` | Clears if enabled at that line, else appends a row; returns a `BreakIntent` |
 | Optimistic paint | `breakCtl.syncViews` → `CodeWidget.SetBreakInfos` | Mark shows before GDB answers |
 | Send | `breakCtl.applyBreakIntent` → `Backend.InsertBreakpoint` | Emits `break file:line` (GDB) or an rpc2 call (Delve) |
-| Confirm | `-break-list` → `MergeFromGDB` → `syncViews` | Replaces the optimistic row with GDB's number and resolved location |
+| Confirm | `-break-list` → `models.Session` → `MergeFromGDB` → `syncViews` | Replaces the optimistic row with GDB's number and resolved location |
 | Draw | `CodeWidget.cellStyle`, `widgets/break_paint.go` | Enabled, disabled and conditional get different colors |
 
 **Differences between the entry points**
