@@ -210,6 +210,26 @@ func TestPromptWhileRunningKeepsInferiorRunning(t *testing.T) {
 	}
 }
 
+// "continue" typed in the GDB console: MI reports only *running, no ^running and no prompt.
+func TestConsoleContinueMarksInferiorRunning(t *testing.T) {
+	a := &DebuggerApp{appShell: stateShell{}, DebugSession: DebugSession{debug: debugstate.New(nil)}}
+	a.console.host = a
+	a.debugInfo.host = a
+	st := gdb.NewGdbInputState()
+	push := func(line string) {
+		a.console.applyStopAndPromptSideEffects(debugger.FromGDBUpdate(st.PushRaw(line + "\n")))
+	}
+	push(`=thread-group-started,id="i1",pid="42"`)
+	push(`*running,thread-id="all"`)
+	if !a.Debug().InferiorRunning() {
+		t.Fatal("*running alone did not mark the inferior running")
+	}
+	push(`=thread-group-exited,id="i1",exit-code="0"`)
+	if a.Debug().InferiorRunning() {
+		t.Fatal("still running after the exit")
+	}
+}
+
 // A tab click and a table click keep tab, row and GDB's inferior together.
 func TestInferiorTabAndRowFollowEachOther(t *testing.T) {
 	mi, err := ptyx.Open() // takes the commands a switch sends

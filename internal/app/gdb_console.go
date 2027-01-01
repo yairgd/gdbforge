@@ -453,12 +453,12 @@ func (c *consoleCtl) applyStopAndPromptSideEffects(upd debugger.ConsoleUpdate) {
 	if h.State() != nil {
 		dlvCLI := h.Backend() != nil && h.Backend().WireCLILineTap()
 		switch {
-		case state == debugger.StateRunning:
+		case state == debugger.StateRunning, upd.TargetRunning:
+			// TargetRunning: "continue" typed in the GDB console sends MI only *running.
 			h.Debug().SetInferiorRunning(true)
 		case stopped != nil || inferiorExited:
 			h.Debug().SetInferiorRunning(false)
-		case promptReady && !dlvCLI && !upd.TargetRunning:
-			// (inferior queries run while the target runs; their prompt is not a stop)
+		case promptReady && !dlvCLI:
 			// GDB MI/CLI: prompt means ready for commands. Delve reprints (dlv)
 			// immediately after continue while the target is still running.
 			h.Debug().SetInferiorRunning(false)
