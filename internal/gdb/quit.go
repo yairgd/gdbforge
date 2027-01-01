@@ -3,6 +3,7 @@ package gdb
 import (
 	"strings"
 
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"github.com/yairgd/termforge/ptyx"
 )
 
@@ -33,40 +34,17 @@ func (a QuitAction) Sends() bool {
 	}
 }
 
-// QuitGate tracks inferior lifetime and mirrors CLI quit confirmation for MI.
+// QuitGate asks the session whether a process is alive and mirrors CLI quit confirmation for MI.
 // UI-agnostic: callers paint from QuitAction and send via ApplyQuitAction.
 type QuitGate struct {
-	alive      bool
-	pid        string
+	procs      *models.Session
 	confirming bool
 }
 
-// Observe updates inferior/quit state from a parsed MI update.
+// Observe drops a pending confirm once the last process has exited.
 func (g *QuitGate) Observe(u MiUpdate) {
-	if g == nil {
-		return
-	}
-	if u.InferiorPID != "" {
-		g.pid = u.InferiorPID
-		g.alive = true
-	}
-	if u.InferiorExited {
-		g.pid = ""
-		g.alive = false
+	if g != nil && u.InferiorExited {
 		g.confirming = false
-	}
-	if u.Stopped != nil {
-		switch u.Stopped.Reason {
-		case "exited-normally", "exited", "exited-signalled":
-			if u.LivePID == "" { // else another process is still being debugged
-				g.alive = false
-				g.pid = ""
-			}
-		}
-	}
-	// The remembered pid may be the process that just exited (Ctrl-Z signals it).
-	if g.alive && u.LivePID != "" {
-		g.pid = u.LivePID
 	}
 }
 
@@ -75,17 +53,9 @@ func (g *QuitGate) Confirming() bool {
 	return g != nil && g.confirming
 }
 
-// InferiorAlive reports whether a debuggee process is considered running.
+// InferiorAlive reports whether any inferior has a process.
 func (g *QuitGate) InferiorAlive() bool {
-	return g != nil && g.alive
-}
-
-// InferiorPID is the last known inferior pid string, or "".
-func (g *QuitGate) InferiorPID() string {
-	if g == nil {
-		return ""
-	}
-	return g.pid
+	return g != nil && len(g.procs.Live()) > 0
 }
 
 // RequestQuit is Ctrl-D / EOF: confirm when an inferior is alive, else send q.
@@ -93,7 +63,7 @@ func (g *QuitGate) RequestQuit() QuitAction {
 	if g == nil {
 		return QuitSendQ
 	}
-	if g.alive && !g.confirming {
+	if !g.confirming && g.InferiorAlive() {
 		g.confirming = true
 		return QuitShowConfirm
 	}
@@ -112,7 +82,7 @@ func (g *QuitGate) SubmitQuitCommand(cmd string) QuitAction {
 	if !IsQuitCmd(cmd) {
 		return QuitNoop
 	}
-	if g.alive {
+	if g.InferiorAlive() {
 		g.confirming = true
 		return QuitShowConfirm
 	}

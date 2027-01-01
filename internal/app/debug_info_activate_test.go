@@ -37,6 +37,7 @@ type stubDebugInfoHost struct {
 	dlv          bool
 }
 
+func (s *stubDebugInfoHost) Processes() *models.Session { return nil }
 func (s *stubDebugInfoHost) Backend() backend.Backend {
 	if s.dlv {
 		return backend.NewDLV(nil)

@@ -39,6 +39,7 @@ type debugInfoHost interface {
 	InferiorsVisible() bool
 	ClearInferiorViews()
 	SyncIOTabs(items []models.InferiorInfo)
+	Processes() *models.Session
 	ShowInferiorTab(id int)
 	NoteInferiorSwitch(id int)
 }
@@ -56,8 +57,6 @@ type debugInfoCtl struct {
 	coalesce  termforge.CoalesceRunner
 
 	inferiorRun termforge.CoalesceRunner
-	currentID   int  // current inferior at the last refresh
-	deadCurrent bool // it has no process (not run / exited); UI thread only
 }
 
 func (c *debugInfoCtl) Register(bus *platform.EventBus) {

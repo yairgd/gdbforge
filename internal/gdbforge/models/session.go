@@ -1,6 +1,7 @@
 package models
 
 import (
+	"slices"
 	"sync"
 
 	"github.com/yairgd/termforge/ptyx"
@@ -33,6 +34,88 @@ func (s *Session) inferior(num int) *Inferior {
 		s.inferiors[num] = inf
 	}
 	return inf
+}
+
+// Started records a new process of inferior num.
+func (s *Session) Started(num int, pid string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	inf := s.inferior(num)
+	inf.Info.PID, inf.Info.ExitCode, inf.Info.State = pid, "", InferiorStopped
+}
+
+// Exited records the end of inferior num's process. GDB sends no exit code for a kill or detach.
+func (s *Session) Exited(num int, exitCode string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	inf := s.inferior(num)
+	state := InferiorExited
+	if exitCode == "" {
+		state = InferiorNotRun
+	}
+	inf.Info = InferiorInfo{ID: num, Executable: inf.Info.Executable, State: state, ExitCode: exitCode}
+}
+
+// SetState marks the live process of inferior num running or stopped; num 0 means all of them.
+func (s *Session) SetState(num int, state InferiorState) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for id, inf := range s.inferiors {
+		if (num == 0 || num == id) && inf.Info.PID != "" {
+			inf.Info.State = state
+		}
+	}
+}
+
+// SetCurrent records which inferior the debugger has selected.
+func (s *Session) SetCurrent(num int) {
+	if s == nil || num <= 0 {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.current = num
+}
+
+// Current is the selected inferior.
+func (s *Session) Current() InferiorInfo {
+	if s == nil {
+		return InferiorInfo{}
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	info := InferiorInfo{ID: s.current}
+	if inf := s.inferiors[s.current]; inf != nil {
+		info = inf.Info
+	}
+	info.Current = true
+	return info
+}
+
+// Live lists the inferiors that have a process, by number.
+func (s *Session) Live() []InferiorInfo {
+	if s == nil {
+		return nil
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	var out []InferiorInfo
+	for _, inf := range s.inferiors {
+		if inf.Info.PID != "" {
+			out = append(out, inf.Info)
+		}
+	}
+	slices.SortFunc(out, func(a, b InferiorInfo) int { return a.ID - b.ID })
+	return out
 }
 
 // Info returns what is known about inferior num.

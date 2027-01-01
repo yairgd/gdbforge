@@ -24,10 +24,11 @@ type GDBBackend struct {
 }
 
 func NewGDB(client *gdb.GDBClient) *GDBBackend {
-	return &GDBBackend{
-		Client: client,
-		Input:  gdb.NewGdbInputState(),
+	in := gdb.NewGdbInputState()
+	if procs := client.Processes(); procs != nil {
+		in.Procs = procs
 	}
+	return &GDBBackend{Client: client, Input: in}
 }
 
 func (b *GDBBackend) Kind() Kind            { return GDB }
@@ -123,7 +124,7 @@ func (b *GDBBackend) RefreshThreadsAndStack(ctx context.Context, q Querier, log 
 	defer b.inferiorMu.Unlock()
 	threads, frames, threadsOK, stackOK := ThreadsAndStack(ctx, GDB, q, log)
 	// -thread-info lists every process; the extra queries are needed only with several.
-	if threadsOK && b.Input != nil && b.Input.LiveCount() > 1 {
+	if threadsOK && b.Input != nil && len(b.Input.Procs.Live()) > 1 {
 		threads = currentInferiorThreads(ctx, q, threads)
 	}
 	return threads, frames, threadsOK, stackOK

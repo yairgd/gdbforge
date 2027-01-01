@@ -79,6 +79,7 @@ func NewGDBClientOpts(gdbPath string, gdbArgs []string, opts ClientOptions) (*GD
 	}
 
 	c := &GDBClient{CLI: cli, TTY: mi, procs: models.NewSession()}
+	c.Quit.procs = c.procs
 
 	ext := strings.TrimSpace(opts.InferiorTTY)
 	if ext != "" {
@@ -374,12 +375,17 @@ func (c *GDBClient) InterruptIdle() error {
 	return err
 }
 
-// SuspendInferior delivers SIGTSTP to the inferior process group.
+// SuspendInferior delivers SIGTSTP to the current inferior's process group, or to
+// another live one when the current one has no process.
 func (c *GDBClient) SuspendInferior() error {
 	if c == nil {
 		return nil
 	}
-	if err := signalInferiorTSTP(c.Quit.InferiorPID()); err == nil {
+	pid := c.procs.Current().PID
+	if live := c.procs.Live(); pid == "" && len(live) > 0 {
+		pid = live[len(live)-1].PID
+	}
+	if err := signalInferiorTSTP(pid); err == nil {
 		return nil
 	}
 	if inf := c.InferiorTTY(); inf != nil {

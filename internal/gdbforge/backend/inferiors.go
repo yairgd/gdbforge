@@ -41,8 +41,8 @@ func (b *GDBBackend) ListInferiors(ctx context.Context, q Querier) ([]models.Inf
 		items[i].Current = items[i].ID == current
 		// Fallback for a GDB whose list reply has no exit-code.
 		if items[i].ThreadID == "" && items[i].ExitCode == "" && b.Input != nil {
-			if code := b.Input.ExitCode(items[i].ID); code != "" {
-				items[i].State, items[i].ExitCode = models.InferiorExited, code
+			if info, _ := b.Input.Procs.Info(items[i].ID); info.ExitCode != "" {
+				items[i].State, items[i].ExitCode = models.InferiorExited, info.ExitCode
 			}
 		}
 	}

@@ -190,8 +190,8 @@ func TestHiddenInferiorsPaneKeepsCode(t *testing.T) {
 	h := &syncSpyHost{}
 	c := &debugInfoCtl{host: h, inferiorW: widgets.NewInferiorWidget()}
 	c.onInferiors(inferiorsUIMsg{items: infs(1, 1)}) // not run yet: no thread
-	if h.synced != 1 || h.cleared != 0 || c.deadCurrent {
-		t.Fatalf("synced %d cleared %d dead %v", h.synced, h.cleared, c.deadCurrent)
+	if h.synced != 1 || h.cleared != 0 {
+		t.Fatalf("synced %d cleared %d", h.synced, h.cleared)
 	}
 }
 

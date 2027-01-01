@@ -68,10 +68,6 @@ func (c *debugInfoCtl) noteInferiors(upd debugger.ConsoleUpdate) {
 	if h == nil || c.inferiorW == nil {
 		return
 	}
-	// A stop or a selected frame means a live process. A hidden pane can't tell, so never block on it.
-	if upd.Stopped != nil || upd.FrameSelected != nil || !h.InferiorsVisible() {
-		c.deadCurrent = false
-	}
 	switch {
 	case upd.InferiorsChanged:
 		c.queryInferiors()
@@ -94,6 +90,12 @@ func (c *debugInfoCtl) onInferiors(msg inferiorsUIMsg) {
 	if h == nil || c.inferiorW == nil {
 		return
 	}
+	previous := 0 // the current inferior in the list shown until now
+	for _, it := range c.inferiorW.Items() {
+		if it.Current {
+			previous = it.ID
+		}
+	}
 	c.inferiorW.SetItems(msg.items)
 	h.SyncIOTabs(msg.items)
 	if !h.InferiorsVisible() {
@@ -104,12 +106,9 @@ func (c *debugInfoCtl) onInferiors(msg inferiorsUIMsg) {
 		if !it.Current {
 			continue
 		}
-		changed := it.ID != c.currentID
-		c.currentID = it.ID
-		c.deadCurrent = it.ThreadID == ""
-		if c.deadCurrent {
+		if it.ThreadID == "" {
 			h.ClearInferiorViews()
-		} else if changed && it.State == models.InferiorStopped {
+		} else if it.ID != previous && it.State == models.InferiorStopped {
 			c.scheduleRefresh()
 		}
 	}
@@ -131,14 +130,14 @@ func (c *debugInfoCtl) onInferiorActivate(msg events.InferiorActivateMsg) {
 		return
 	}
 	h.NoteInferiorSwitch(inf.ID)
+	// GDB reports no switch back to the MI client that asked for it.
+	h.Processes().SetCurrent(inf.ID)
 	h.BumpCodeNav()
 	if inf.ThreadID != "" {
-		c.deadCurrent = false
 		c.activateThread(models.ThreadInfo{ID: inf.ThreadID, File: inf.File, Line: inf.Line, Func: inf.Func})
 		c.scheduleRefresh()
 	} else {
 		h.Backend().SelectInferior(c.cmdEnv(), inf.ID)
-		c.deadCurrent = true
 		h.ClearInferiorViews()
 	}
 	c.scheduleInferiors()
@@ -172,15 +171,21 @@ func (c *debugInfoCtl) onInferiorRestart(msg events.InferiorRestartMsg) {
 		return
 	}
 	h.BumpCodeNav()
-	c.deadCurrent = false
 	h.Backend().RestartInferior(c.cmdEnv(), inf.ID, inf.PID != "")
 	c.scheduleInferiors()
 }
 
 func (a *DebuggerApp) noteInferiors(upd debugger.ConsoleUpdate) { a.debugInfo.noteInferiors(upd) }
 
-// DeadInferior reports a selected inferior with no process: late replies are dropped.
-func (a *DebuggerApp) DeadInferior() bool { return a.debugInfo.deadCurrent }
+// DeadInferior reports a selected inferior with no process (not run / exited): late
+// replies are dropped. With the Inferiors pane hidden nothing says so, so never block.
+func (a *DebuggerApp) DeadInferior() bool {
+	if !a.InferiorsVisible() {
+		return false
+	}
+	state := a.Processes().Current().State
+	return state == models.InferiorNotRun || state == models.InferiorExited
+}
 
 // ClearInferiorViews drops what showed the previous process. Breakpoints stay.
 func (a *DebuggerApp) ClearInferiorViews() {

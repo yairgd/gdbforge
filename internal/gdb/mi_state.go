@@ -1,12 +1,12 @@
 package gdb
 
 import (
-	"slices"
+	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/yairgd/gdbforge/internal/gdbforge/mitext"
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 )
 
 // MiStopMsg is the location of a *stopped record (also built by the Delve backend).
@@ -36,13 +36,8 @@ type MiUpdate struct {
 	BreakpointsChanged bool
 	// InferiorsChanged is set when processes are added, started, exited, removed or switched.
 	InferiorsChanged bool
-	// InferiorPID is set on =thread-group-started (non-empty).
-	InferiorPID string
 	// InferiorExited is set on =thread-group-exited when no started process is left.
 	InferiorExited bool
-	// LivePID is the pid of the most recently started process still alive after this batch;
-	// empty when none is, or when GDB never reported one.
-	LivePID string
 	// FrameSelected is set from =thread-selected when it includes frame={…}
 	// (CLI frame / f / up / down). Lets the UI sync Code without a Query race.
 	FrameSelected *MiFrameMsg
@@ -63,71 +58,36 @@ type GdbInputState struct {
 	state   GdbState
 	running bool
 
-	mu        sync.Mutex    // guards live and exitCodes: backend queries read them off the UI thread
-	live      []liveProcess // started and not yet exited, oldest first
-	exitCodes map[string]string
+	// Procs gets every process start, exit, run and stop; the client's tree once wired.
+	Procs        *models.Session
+	threadGroups map[string]int // thread id → inferior number, from =thread-created
 }
-
-type liveProcess struct{ group, pid string }
 
 // Alive reports whether a process GDB reported as started has not exited yet.
 func (m *GdbInputState) Alive() bool {
-	return m.livePID() != ""
+	return len(m.Procs.Live()) > 0
 }
 
-// ExitCode is the exit code of an exited inferior as GDB reports it (octal), or "".
-// -list-thread-groups does not carry it.
-func (m *GdbInputState) ExitCode(inferior int) string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.exitCodes["i"+strconv.Itoa(inferior)]
+// groupNum turns a thread group id ("i2") into the inferior number, 0 if it is none.
+func groupNum(group string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(group, "i"))
+	return n
 }
 
-// LiveCount is the number of started processes that have not exited.
-func (m *GdbInputState) LiveCount() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.live)
-}
-
-func (m *GdbInputState) livePID() string {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if len(m.live) == 0 {
-		return ""
-	}
-	return m.live[len(m.live)-1].pid
-}
-
-// setGroup records that a thread group started (pid) or ended (pid ""), and returns how
-// many processes are left.
-func (m *GdbInputState) setGroup(group, pid, exitCode string) int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.live = slices.DeleteFunc(m.live, func(p liveProcess) bool { return p.group == group })
-	delete(m.exitCodes, group)
-	if pid != "" {
-		m.live = append(m.live, liveProcess{group, pid})
-	} else if exitCode != "" {
-		if m.exitCodes == nil {
-			m.exitCodes = map[string]string{}
-		}
-		m.exitCodes[group] = exitCode
-	}
-	return len(m.live)
-}
+var switchingInferiorRe = regexp.MustCompile(`^\[Switching to inferior (\d+) `)
 
 func NewGdbInputState() *GdbInputState {
-	return &GdbInputState{state: Done}
+	return &GdbInputState{state: Done, Procs: models.NewSession()}
 }
 
 func (m *GdbInputState) Clear() {
 	m.lineBuf = ""
 	m.state = Done
 	m.running = false
-	m.mu.Lock()
-	m.live, m.exitCodes = nil, nil
-	m.mu.Unlock()
+	m.threadGroups = nil
+	for _, p := range m.Procs.Live() {
+		m.Procs.Exited(p.ID, "")
+	}
 }
 
 // PushRaw accepts raw PTY chunks, splits on '\n', and processes each complete
@@ -149,7 +109,6 @@ func (m *GdbInputState) PushRaw(data string) MiUpdate {
 		m.consumeLine(line, &out)
 	}
 	out.Running = m.running
-	out.LivePID = m.livePID()
 	return out
 }
 
@@ -165,8 +124,12 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 		text := decodeStreamPayload(line)
 		out.DisplayLines = append(out.DisplayLines, text...)
 		// The only sign of switching to an inferior that has not started.
-		if slices.ContainsFunc(text, func(s string) bool { return strings.HasPrefix(s, "[Switching to inferior") }) {
-			out.InferiorsChanged = true
+		for _, t := range text {
+			if sw := switchingInferiorRe.FindStringSubmatch(t); sw != nil {
+				out.InferiorsChanged = true
+				n, _ := strconv.Atoi(sw[1])
+				m.Procs.SetCurrent(n)
+			}
 		}
 
 	case strings.HasPrefix(line, "@\""):
@@ -196,6 +159,11 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 
 	case strings.HasPrefix(line, "*running"):
 		m.running = true
+		if id := ExtractMIField(line, "thread-id"); id == "all" {
+			m.Procs.SetState(0, models.InferiorRunning)
+		} else if n := m.threadGroups[id]; n > 0 {
+			m.Procs.SetState(n, models.InferiorRunning)
+		}
 
 	case strings.HasPrefix(line, "^done"), strings.HasPrefix(line, "^connected"), strings.HasPrefix(line, "^exit"):
 		m.state = Done
@@ -217,6 +185,14 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 			}
 		}
 		out.Stopped = &stop
+		// GDB selects the thread that stopped. Non-stop mode stops only that one.
+		num := m.threadGroups[stop.ThreadId]
+		m.Procs.SetCurrent(num)
+		if ExtractMIField(line, "stopped-threads") == "all" {
+			m.Procs.SetState(0, models.InferiorStopped)
+		} else if num > 0 {
+			m.Procs.SetState(num, models.InferiorStopped)
+		}
 		m.running = false
 		// Inferior is no longer running — clear so a same-batch (gdb) prompt
 		// does not leave State==Running and re-arm InferiorRunning (Ctrl-Z).
@@ -246,18 +222,28 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 
 	case strings.HasPrefix(line, "=thread-group-started"):
 		out.InferiorsChanged = true
-		out.InferiorPID = ExtractMIField(line, "pid")
-		m.setGroup(ExtractMIField(line, "id"), out.InferiorPID, "")
+		m.Procs.Started(groupNum(ExtractMIField(line, "id")), ExtractMIField(line, "pid"))
 
 	case strings.HasPrefix(line, "=thread-group-exited"):
 		out.InferiorsChanged = true
 		// With other processes alive the session goes on.
-		if m.setGroup(ExtractMIField(line, "id"), "", ExtractMIField(line, "exit-code")) == 0 {
+		m.Procs.Exited(groupNum(ExtractMIField(line, "id")), ExtractMIField(line, "exit-code"))
+		if !m.Alive() {
 			out.InferiorExited = true
 			m.running = false
 		}
 
+	case strings.HasPrefix(line, "=thread-created"):
+		if m.threadGroups == nil {
+			m.threadGroups = map[string]int{}
+		}
+		m.threadGroups[ExtractMIField(line, "id")] = groupNum(ExtractMIField(line, "group-id"))
+
+	case strings.HasPrefix(line, "=thread-exited"):
+		delete(m.threadGroups, ExtractMIField(line, "id"))
+
 	case strings.HasPrefix(line, "=thread-selected"):
+		m.Procs.SetCurrent(m.threadGroups[ExtractMIField(line, "id")])
 		// CLI frame/f/up/down emit this with frame={level=…,fullname=…,line=…}.
 		if fr, ok := parseMiFrame(line); ok {
 			out.FrameSelected = &fr

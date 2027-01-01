@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 )
 
 func TestPushRawStreamsCompleteLinesImmediately(t *testing.T) {
@@ -247,27 +249,28 @@ func TestPushRawHidesDownloadStatusShowsLoadText(t *testing.T) {
 func TestPushRawOneOfTwoProcessesExits(t *testing.T) {
 	st := NewGdbInputState()
 	u := st.PushRaw(`=thread-group-added,id="i2"` + "\n")
-	if !u.InferiorsChanged || u.InferiorExited || u.LivePID != "" {
+	if !u.InferiorsChanged || u.InferiorExited || st.Alive() {
 		t.Fatalf("added: %+v", u)
 	}
 	st.PushRaw(`=thread-group-started,id="i1",pid="10"` + "\n")
 	u = st.PushRaw(`=thread-group-started,id="i2",pid="20"` + "\n*running,thread-id=\"2\"\n")
-	if !u.InferiorsChanged || u.LivePID != "20" {
+	if !u.InferiorsChanged || len(st.Procs.Live()) != 2 {
 		t.Fatalf("started: %+v", u)
 	}
 	u = st.PushRaw(`=thread-group-exited,id="i2",exit-code="03"` + "\n")
-	if u.InferiorExited || !u.InferiorsChanged || !u.Running || u.LivePID != "10" || !st.Alive() {
+	if u.InferiorExited || !u.InferiorsChanged || !u.Running || len(st.Procs.Live()) != 1 || st.Procs.Live()[0].PID != "10" {
 		t.Fatalf("one of two: %+v", u)
 	}
-	if st.ExitCode(2) != "03" || st.ExitCode(1) != "" {
-		t.Fatalf("exit codes %q %q", st.ExitCode(2), st.ExitCode(1))
+	one, _ := st.Procs.Info(1)
+	if two, _ := st.Procs.Info(2); two.ExitCode != "03" || one.ExitCode != "" {
+		t.Fatalf("exit codes %+v %+v", two, one)
 	}
 	u = st.PushRaw(`=thread-group-exited,id="i1",exit-code="0"` + "\n")
-	if !u.InferiorExited || u.Running || u.LivePID != "" || st.Alive() {
+	if !u.InferiorExited || u.Running || st.Alive() {
 		t.Fatalf("last one: %+v", u)
 	}
 	st.PushRaw(`=thread-group-started,id="i2",pid="30"` + "\n")
-	if st.ExitCode(2) != "" {
+	if two, _ := st.Procs.Info(2); two.ExitCode != "" {
 		t.Fatal("a restarted inferior has no exit code")
 	}
 	if u = st.PushRaw(`=thread-group-removed,id="i3"` + "\n"); !u.InferiorsChanged {
@@ -303,4 +306,38 @@ func TestErrorMessageEscapes(t *testing.T) {
 	if want := []string{`No symbol "café".`, `Try "x\y".`}; !slices.Equal(u.DisplayLines, want) {
 		t.Fatalf("DisplayLines=%q want %q", u.DisplayLines, want)
 	}
+}
+
+// Records as GDB 18.1 sends them; the current inferior follows without asking GDB.
+func TestSessionFollowsCurrentAndRunState(t *testing.T) {
+	st := NewGdbInputState()
+	feed := func(s string) { st.PushRaw(s + "\n") }
+	check := func(id int, state models.InferiorState) {
+		t.Helper()
+		if cur := st.Procs.Current(); cur.ID != id || cur.State != state {
+			t.Fatalf("current=%+v, want i%d %s", cur, id, state)
+		}
+	}
+	feed(`=thread-group-started,id="i1",pid="10"`)
+	feed(`=thread-created,id="1",group-id="i1"`)
+	feed(`=thread-group-started,id="i2",pid="20"`)
+	feed(`=thread-created,id="2",group-id="i2"`)
+	feed(`*stopped,reason="breakpoint-hit",thread-id="1",stopped-threads="all"`)
+	check(1, models.InferiorStopped)
+	feed(`*running,thread-id="all"`)
+	check(1, models.InferiorRunning)
+	feed(`*stopped,reason="signal-received",thread-id="2",stopped-threads="all"`)
+	check(2, models.InferiorStopped)
+	feed(`=thread-selected,id="1"`)
+	check(1, models.InferiorStopped)
+	feed(`~"[Switching to inferior 3 [<null>] (/tmp/a)]\n"`)
+	if cur := st.Procs.Current(); cur.ID != 3 || cur.PID != "" {
+		t.Fatalf("current=%+v", cur)
+	}
+	st.Procs.SetCurrent(1)
+	feed(`=thread-group-exited,id="i1",exit-code="0"`)
+	check(1, models.InferiorExited)
+	feed(`=thread-group-exited,id="i2"`) // killed: no exit code
+	st.Procs.SetCurrent(2)
+	check(2, models.InferiorNotRun)
 }

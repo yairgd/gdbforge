@@ -11,6 +11,7 @@ Release history for gdbforge. Binaries for each version are on the
 
 ## Unreleased
 
+- **Ctrl-Z with several processes** — it now signals the current inferior's process, not the most recently started one.
 - **Breakpoints with several locations** — `list_breakpoints` (MCP and REST) no longer reports the whole breakpoint as disabled when one location is disabled.
 - **GDB error messages with escapes** — line breaks and non-ASCII text in an error now show correctly in the console instead of as `n` and `303251`.
 - **Threads pane follows the console** — `thread N` or `inferior N` typed in the GDB console now updates the Threads pane, and its highlight moves to the current thread.
