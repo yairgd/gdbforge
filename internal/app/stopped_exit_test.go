@@ -26,7 +26,7 @@ func TestExitedStopKeepsBreakpointsWhileOthersAlive(t *testing.T) {
 		a.breaks.host = a
 		a.breaks.list = &models.BreakpointList{}
 		a.breaks.list.MergeFromGDB([]models.BreakInfo{{Number: 1, File: "/tmp/a.c", Line: 3}})
-		a.debugInfo.host = a
+		a.debugInfo.host = procsHost{a, in.Procs} // no client to own the tree
 		a.debugInfo.setStackFrames([]models.StackFrame{{Func: "main"}})
 		a.dlv.host = a
 
@@ -40,6 +40,13 @@ func TestExitedStopKeepsBreakpointsWhileOthersAlive(t *testing.T) {
 		}
 	}
 }
+
+type procsHost struct {
+	*DebuggerApp
+	procs *models.Session
+}
+
+func (h procsHost) Processes() *models.Session { return h.procs }
 
 // noScreenShell lets the armed Threads/Stack refresh finish with nowhere to post.
 type noScreenShell struct{ fakeAppShell }

@@ -17,8 +17,15 @@ type Session struct {
 
 // Inferior is one process slot of the debugger.
 type Inferior struct {
-	Info InferiorInfo
-	TTY  *ptyx.TTY // its stdio; nil if it could not be opened
+	Info    InferiorInfo
+	TTY     *ptyx.TTY // its stdio; nil if it could not be opened
+	Threads []Thread
+}
+
+// Thread is one thread (Delve: goroutine) of an inferior.
+type Thread struct {
+	Info   ThreadInfo   // Info.Current marks the selected thread
+	Frames []StackFrame // nil: not fetched
 }
 
 // NewSession holds inferior 1, which every debugger starts with.
@@ -60,6 +67,7 @@ func (s *Session) Exited(num int, exitCode string) {
 		state = InferiorNotRun
 	}
 	inf.Info = InferiorInfo{ID: num, Executable: inf.Info.Executable, State: state, ExitCode: exitCode}
+	inf.Threads = nil
 }
 
 // SetState marks the live process of inferior num running or stopped; num 0 means all of them.
@@ -187,7 +195,7 @@ func (s *Session) Remove(num int) {
 	switch {
 	case inf == nil:
 	case num == 1:
-		inf.Info = InferiorInfo{ID: 1}
+		inf.Info, inf.Threads = InferiorInfo{ID: 1}, nil
 	default:
 		closeTTY(inf.TTY)
 		delete(s.inferiors, num)

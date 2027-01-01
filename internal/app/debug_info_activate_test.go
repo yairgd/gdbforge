@@ -35,9 +35,10 @@ type stubDebugInfoHost struct {
 	suppressDlv  int
 	showCode     int
 	dlv          bool
+	procs        *models.Session
 }
 
-func (s *stubDebugInfoHost) Processes() *models.Session { return nil }
+func (s *stubDebugInfoHost) Processes() *models.Session { return s.procs }
 func (s *stubDebugInfoHost) Backend() backend.Backend {
 	if s.dlv {
 		return backend.NewDLV(nil)
@@ -75,11 +76,9 @@ func (s *stubDebugInfoHost) FocusCode()              {}
 
 func TestActivateThreadArmsFrameSyncNotSyncRefresh(t *testing.T) {
 	host := &stubDebugInfoHost{}
-	c := &debugInfoCtl{
-		host:  host,
-		stack: &models.CallStack{},
-	}
-	c.stack.Set([]models.StackFrame{
+	host.procs = models.NewSession()
+	c := &debugInfoCtl{host: host}
+	c.setStackFrames([]models.StackFrame{
 		{Level: 0, Func: "stale", File: "/stale.c", Line: 1},
 	})
 
@@ -96,7 +95,7 @@ func TestActivateThreadArmsFrameSyncNotSyncRefresh(t *testing.T) {
 	if host.showCode != 1 {
 		t.Fatalf("ShowCodeAt=%d want 1 (optimistic thread row)", host.showCode)
 	}
-	if frames := c.stack.Items(); len(frames) != 1 || frames[0].Func != "stale" {
+	if frames := c.Stack().Items(); len(frames) != 1 || frames[0].Func != "stale" {
 		t.Fatalf("stack model changed synchronously: %+v", frames)
 	}
 }
@@ -116,11 +115,9 @@ func TestActivateThreadDLVSuppressesStopUI(t *testing.T) {
 func TestActivateThreadKgdbUsesLegacyPath(t *testing.T) {
 	host := &stubDebugInfoHost{}
 	host.Debug().SetKgdbMode(true)
-	c := &debugInfoCtl{
-		host:  host,
-		stack: &models.CallStack{},
-	}
-	c.stack.Set([]models.StackFrame{
+	host.procs = models.NewSession()
+	c := &debugInfoCtl{host: host}
+	c.setStackFrames([]models.StackFrame{
 		{Level: 0, Func: "keep", File: "/keep.c", Line: 1},
 	})
 
@@ -136,7 +133,7 @@ func TestActivateThreadKgdbUsesLegacyPath(t *testing.T) {
 	}
 	// nil GdbMcp → refreshThreadsAndStack is a no-op; stack must not be replaced
 	// by the single-frame shortcut used for non-kgdb paths.
-	if frames := c.stack.Items(); len(frames) != 1 || frames[0].Func != "keep" {
+	if frames := c.Stack().Items(); len(frames) != 1 || frames[0].Func != "keep" {
 		t.Fatalf("kgdb stack model unexpectedly changed: %+v", frames)
 	}
 }

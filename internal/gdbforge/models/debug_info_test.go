@@ -4,19 +4,6 @@ import (
 	"testing"
 )
 
-func TestThreadListSetItems(t *testing.T) {
-	var list ThreadList
-	list.Set([]ThreadInfo{{ID: "1", Func: "main"}})
-	got := list.Items()
-	if len(got) != 1 || got[0].ID != "1" {
-		t.Fatalf("items=%v", got)
-	}
-	got[0].ID = "x"
-	if list.Items()[0].ID != "1" {
-		t.Fatal("Items must copy")
-	}
-}
-
 func TestCallStackFirstWithFile(t *testing.T) {
 	var cs CallStack
 	cs.Set([]StackFrame{

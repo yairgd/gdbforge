@@ -44,13 +44,10 @@ type debugInfoHost interface {
 	NoteInferiorSwitch(id int)
 }
 
-// debugInfoCtl owns the Threads / Call Stack domain: shared models, their
-// views, the coalesced background refresh, and row activation.
-// DebuggerApp wires it; the ctl owns the domain.
+// debugInfoCtl owns the Threads / Call Stack domain: their views, the coalesced
+// background refresh, and row activation. The data is in Processes().
 type debugInfoCtl struct {
 	host      debugInfoHost
-	threads   *models.ThreadList
-	stack     *models.CallStack
 	threadW   *widgets.ThreadWidget
 	stackW    *widgets.CallStackWidget
 	inferiorW *widgets.InferiorWidget
@@ -89,11 +86,18 @@ func (c *debugInfoCtl) onUIMsg(msg debugInfoUIMsg) {
 	h.ApplyDebugInfoUI(msg.stackOnly)
 }
 
-// Threads returns the shared ThreadList (may be nil before InitB).
-func (c *debugInfoCtl) Threads() *models.ThreadList { return c.threads }
+// Threads returns the reported threads of the current inferior.
+func (c *debugInfoCtl) Threads() []models.ThreadInfo { return c.procs().Threads() }
 
-// Stack returns the shared CallStack (may be nil before InitB).
-func (c *debugInfoCtl) Stack() *models.CallStack { return c.stack }
+// Stack returns a copy of the reported call stack.
+func (c *debugInfoCtl) Stack() *models.CallStack { return c.procs().Stack() }
+
+func (c *debugInfoCtl) procs() *models.Session {
+	if c.host == nil {
+		return nil
+	}
+	return c.host.Processes()
+}
 
 // ThreadWidget returns the Threads view.
 func (c *debugInfoCtl) ThreadWidget() *widgets.ThreadWidget { return c.threadW }
@@ -104,41 +108,27 @@ func (c *debugInfoCtl) CallStackWidget() *widgets.CallStackWidget { return c.sta
 // InferiorWidget returns the Inferiors view.
 func (c *debugInfoCtl) InferiorWidget() *widgets.InferiorWidget { return c.inferiorW }
 
-// syncThreadViews pushes the shared ThreadList to the Threads view.
+// syncThreadViews pushes the reported threads to the Threads view.
 func (c *debugInfoCtl) syncThreadViews() {
-	if c.threads == nil || c.threadW == nil {
-		return
+	if c.threadW != nil {
+		c.threadW.SetItems(c.Threads())
 	}
-	c.threadW.SetItems(c.threads.Items())
 }
 
-// syncCallStackViews pushes the shared CallStack to the Call Stack view.
+// syncCallStackViews pushes the reported stack to the Call Stack view.
 func (c *debugInfoCtl) syncCallStackViews() {
-	if c.stack == nil || c.stackW == nil {
-		return
+	if c.stackW != nil {
+		c.stackW.SetItems(c.Stack().Items())
 	}
-	c.stackW.SetItems(c.stack.Items())
 }
 
-func (c *debugInfoCtl) setThreadInfos(items []models.ThreadInfo) {
-	if c.threads == nil {
-		c.threads = &models.ThreadList{}
-	}
-	c.threads.Set(items)
-}
+func (c *debugInfoCtl) setThreadInfos(items []models.ThreadInfo) { c.procs().SetThreads(items) }
 
-func (c *debugInfoCtl) setStackFrames(frames []models.StackFrame) {
-	if c.stack == nil {
-		c.stack = &models.CallStack{}
-	}
-	c.stack.Set(frames)
-}
+func (c *debugInfoCtl) setStackFrames(frames []models.StackFrame) { c.procs().SetStack(frames) }
 
-// clearModels empties Threads / Call Stack models and their views
-// (inferior exit / kill).
+// clearModels empties Threads / Call Stack and their views (inferior exit / kill).
 func (c *debugInfoCtl) clearModels() {
-	c.setThreadInfos(nil)
-	c.setStackFrames(nil)
+	c.procs().ClearThreads()
 	c.syncThreadViews()
 	c.syncCallStackViews()
 }
@@ -231,7 +221,7 @@ func (c *debugInfoCtl) runRefresh() {
 	}
 }
 
-// refreshThreadsAndStack queries the debugger and updates shared models only.
+// refreshThreadsAndStack queries the debugger and records the answers only.
 // Views are synced on the UI thread via debugInfoUIMsg (or sync*Views callers).
 // Returns whether each query produced a usable payload.
 func (c *debugInfoCtl) refreshThreadsAndStack() (threadsOK, stackOK bool) {
@@ -244,13 +234,15 @@ func (c *debugInfoCtl) refreshThreadsAndStack() (threadsOK, stackOK bool) {
 
 	logFn := backend.LogFn(func(area, msg string) { h.LogError(area, msg) })
 	threads, frames, threadsOK, stackOK := h.Backend().RefreshThreadsAndStack(ctx, c.refreshQuerier(ctx), logFn)
-	if threadsOK {
+	switch {
+	case threadsOK && stackOK:
+		c.procs().SetThreadsAndStack(threads, frames)
+	case threadsOK:
 		c.setThreadInfos(threads)
 		if len(threads) == 0 {
 			c.setStackFrames(nil)
 		}
-	}
-	if stackOK {
+	case stackOK:
 		c.setStackFrames(frames)
 	}
 	return threadsOK, stackOK
@@ -335,21 +327,16 @@ func (c *debugInfoCtl) activateThread(th models.ThreadInfo) {
 		c.syncCallStackViews()
 
 		file, line := th.File, th.Line
-		if c.stack != nil {
-			if frames := c.stack.Items(); len(frames) > 0 {
-				if frames[0].File != "" {
-					file, line = frames[0].File, frames[0].Line
-				}
-			}
+		top, hasTop := c.Stack().At(0)
+		if hasTop && top.File != "" {
+			file, line = top.File, top.Line
 		}
 		if file != "" {
 			w := h.ShowCodeAt(file, line)
 			if w != nil && w.Unavailable() {
 				fn := th.Func
-				if c.stack != nil {
-					if frames := c.stack.Items(); len(frames) > 0 && frames[0].Func != "" {
-						fn = frames[0].Func
-					}
+				if hasTop && top.Func != "" {
+					fn = top.Func
 				}
 				w.ShowUnavailable(file, formatUnavailableExtra(fn, line))
 			}

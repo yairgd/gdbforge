@@ -249,10 +249,8 @@ func (a *DebuggerApp) fetchCurrentFrameFromGDB() (models.StackFrame, bool) {
 		return models.StackFrame{}, false
 	}
 
-	if a.debugInfo.CallStackWidget() != nil || a.debugInfo.Stack() != nil {
-		if frames, stackOK := a.backend.FetchStackList(ctx, a.gdbMcp, false); stackOK {
-			a.debugInfo.setStackFrames(frames)
-		}
+	if frames, stackOK := a.backend.FetchStackList(ctx, a.gdbMcp, false); stackOK {
+		a.debugInfo.setStackFrames(frames)
 	}
 	return fr, true
 }
@@ -292,13 +290,10 @@ func (a *DebuggerApp) showFrameSource(fr models.StackFrame) {
 // When *stopped already carried a file, updateCodeAfterStop owns Code — do not
 // jump back to frame 0 here (that races with call-stack j/k / click browse).
 func (a *DebuggerApp) syncCodeFromCallstack() {
-	stack := a.debugInfo.Stack()
-	if stack == nil {
-		return
-	}
 	if a.State() != nil && a.Debug().StopFile() != "" {
 		return
 	}
+	stack := a.debugInfo.Stack()
 	if fr, ok := stack.FirstWithFile(); ok {
 		a.Debug().SetStopLocation(fr.File, fr.Line)
 		a.showFrameSource(fr)
@@ -325,10 +320,8 @@ func (a *DebuggerApp) ApplyDebugInfoUI(stackOnly bool) {
 		return
 	}
 	a.syncCodeFromCallstack()
-	if stack := a.debugInfo.Stack(); stack != nil {
-		fr, ok := stack.ByLevel(a.debugInfo.selectedLevel())
-		a.asm.refreshAfterStackReload(fr, ok)
-	}
+	fr, ok := a.debugInfo.Stack().ByLevel(a.debugInfo.selectedLevel())
+	a.asm.refreshAfterStackReload(fr, ok)
 	a.RequestFrame()
 }
 

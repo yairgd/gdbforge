@@ -127,8 +127,6 @@ func (s *DebugSession) init(a *DebuggerApp) error {
 	}
 
 	s.breaks.list = &models.BreakpointList{}
-	s.debugInfo.threads = &models.ThreadList{}
-	s.debugInfo.stack = &models.CallStack{}
 	s.asm.list = &models.AssemblyList{}
 	s.asm.widget = widgets.NewAssemblyWidget()
 	s.asm.widget.Ctx = a.ctx

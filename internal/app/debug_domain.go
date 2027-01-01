@@ -31,10 +31,10 @@ func (d appDebugDomain) ListBreakpoints() []domain.Breakpoint {
 }
 
 func (d appDebugDomain) ListThreads() []domain.Thread {
-	if d.app == nil || d.app.debugInfo.Threads() == nil {
+	if d.app == nil {
 		return nil
 	}
-	items := d.app.debugInfo.Threads().Items()
+	items := d.app.debugInfo.Threads()
 	out := make([]domain.Thread, len(items))
 	for i, it := range items {
 		out[i] = domain.Thread{
@@ -51,7 +51,7 @@ func (d appDebugDomain) ListThreads() []domain.Thread {
 }
 
 func (d appDebugDomain) ListFrames() []domain.Frame {
-	if d.app == nil || d.app.debugInfo.Stack() == nil {
+	if d.app == nil {
 		return nil
 	}
 	items := d.app.debugInfo.Stack().Items()

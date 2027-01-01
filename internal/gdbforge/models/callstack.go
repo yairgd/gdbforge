@@ -1,6 +1,6 @@
 package models
 
-// CallStack is the shared stack-frame snapshot for GUI and MCP/AI.
+// CallStack is a copy of one thread's stack, as Session.Stack returns it.
 type CallStack struct {
 	frames []StackFrame
 }
