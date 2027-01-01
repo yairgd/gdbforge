@@ -108,8 +108,7 @@ func (l *leg) close() {
 	if l == nil || l.master == nil {
 		return
 	}
-	_ = l.master.Close()
-	l.master = nil
+	_ = l.master.Close() // not cleared: the pumps still read the field
 }
 
 func openTermLeg() (*ptyx.TTY, error) {
@@ -143,10 +142,11 @@ type Mux struct {
 	baud   int
 	port   io.ReadWriteCloser
 
-	gdbLeg  *leg
-	termLeg *ptyx.TTY
+	gdbLeg    *leg
+	termLeg   *ptyx.TTY
+	unsubTerm func() // ends the console pump's subscription
 
-	ownerMu    sync.RWMutex
+	ownerMu    sync.RWMutex // guards the three below: Lua switches them off the UI thread
 	owner      Owner
 	miAuto     bool
 	kgdbSerial bool // kgdb on shared UART: never auto-switch to console on ^running
@@ -201,7 +201,9 @@ func (m *Mux) start() {
 	m.wg.Add(3)
 	m.gdbPumpOn = true
 	go m.pumpUSBToConsole()
-	go m.pumpConsoleToUSB()
+	ch, cancel := m.termLeg.Subscribe() // here, before Close can run
+	m.unsubTerm = cancel
+	go m.pumpConsoleToUSB(ch)
 	go m.pumpGdbToUSB()
 }
 
@@ -376,13 +378,8 @@ func (m *Mux) pumpUSBToConsole() {
 	}
 }
 
-func (m *Mux) pumpConsoleToUSB() {
+func (m *Mux) pumpConsoleToUSB(ch <-chan ptyx.PtyOutputMsg) {
 	defer m.wg.Done()
-	if m.termLeg == nil || !m.termLeg.HasMaster() {
-		return
-	}
-	ch, cancel := m.termLeg.Subscribe()
-	defer cancel()
 	for {
 		select {
 		case <-m.stop:
@@ -456,7 +453,12 @@ func (m *Mux) writeSerial(b []byte) error {
 }
 
 func (m *Mux) OnDebuggerState(stopped, promptReady, running bool) {
-	if m == nil || !m.miAuto {
+	if m == nil {
+		return
+	}
+	m.ownerMu.Lock()
+	defer m.ownerMu.Unlock()
+	if !m.miAuto {
 		return
 	}
 	switch {
@@ -464,15 +466,19 @@ func (m *Mux) OnDebuggerState(stopped, promptReady, running bool) {
 		if m.kgdbSerial {
 			return // kgdb RSP owns UART until :serial-switch console
 		}
-		m.SetOwner(OwnerTerminal)
-	case stopped:
-		switch m.getOwner() {
-		case OwnerEnteringDebugger, OwnerDebugger:
-			m.SetOwner(OwnerDebugger)
+		m.owner = OwnerTerminal
+	case stopped, promptReady:
+		if m.owner == OwnerEnteringDebugger {
+			m.owner = OwnerDebugger
 		}
-	case promptReady && m.getOwner() == OwnerEnteringDebugger:
-		m.SetOwner(OwnerDebugger)
 	}
+}
+
+// setRoute changes the owner together with the automatic-switching flags.
+func (m *Mux) setRoute(o Owner, miAuto, kgdbSerial bool) {
+	m.ownerMu.Lock()
+	defer m.ownerMu.Unlock()
+	m.owner, m.miAuto, m.kgdbSerial = o, miAuto, kgdbSerial
 }
 
 func (m *Mux) BeginDebugEntry() {
@@ -481,9 +487,7 @@ func (m *Mux) BeginDebugEntry() {
 	}
 	_ = m.ensureGdbLeg()
 	m.startGdbPump()
-	m.miAuto = true
-	m.kgdbSerial = true
-	m.SetOwner(OwnerEnteringDebugger)
+	m.setRoute(OwnerEnteringDebugger, true, true)
 }
 
 // SwitchToGDB gives GDB exclusive use of the UART (console frozen on USB).
@@ -493,9 +497,7 @@ func (m *Mux) SwitchToGDB() {
 	}
 	_ = m.ensureGdbLeg()
 	m.startGdbPump()
-	m.miAuto = true
-	m.kgdbSerial = true
-	m.SetOwner(OwnerDebugger)
+	m.setRoute(OwnerDebugger, true, true)
 }
 
 // SwitchToConsole returns UART RX/TX to the console PTY.
@@ -503,9 +505,7 @@ func (m *Mux) SwitchToConsole() {
 	if m == nil {
 		return
 	}
-	m.miAuto = false
-	m.kgdbSerial = false
-	m.SetOwner(OwnerTerminal)
+	m.setRoute(OwnerTerminal, false, false)
 }
 
 func (m *Mux) Close() error {
@@ -517,6 +517,9 @@ func (m *Mux) Close() error {
 		close(m.stop)
 		if m.port != nil {
 			err = m.port.Close()
+		}
+		if m.unsubTerm != nil {
+			m.unsubTerm() // first: TTY.Close closes the channels of live subscribers, mid-send too
 		}
 		if m.termLeg != nil {
 			m.termLeg.Close()

@@ -63,7 +63,9 @@ func TestConsolePumpForwards(t *testing.T) {
 		stop:    make(chan struct{}),
 	}
 	m.wg.Add(1)
-	go m.pumpConsoleToUSB()
+	ch, cancel := termLeg.Subscribe()
+	defer cancel()
+	go m.pumpConsoleToUSB(ch)
 
 	user, err := os.OpenFile(termLeg.SlaveName(), os.O_RDWR, 0)
 	if err != nil {
