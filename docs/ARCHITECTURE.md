@@ -415,6 +415,7 @@ Services communicate with the outside world. They publish events through the eve
 | Service | Application |
 |---------|-------------|
 | `backend.Backend` | GDB vs Delve policy — **owned by `DebuggerApp`**; wraps `gdb.GDBClient` or `dlv.Client` |
+| `models.Session` | The debugger's processes by number, each with its stdio PTY. Owned by the client, read through `Backend.Processes()` |
 | `ptyx.Session` (`app.GDB()`) | Shared debugger session (name is historical; works for `-g dlv` too) |
 | `execcli.ExecClient` | Vim-style `:!` shell / SSH PTYs — owned by `DebuggerApp` |
 | `mcp.GdbMcpService` | In-app `:AI` / tool access to the live `Session` (`app.GDB()`) |

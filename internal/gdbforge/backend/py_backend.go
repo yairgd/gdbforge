@@ -9,6 +9,7 @@ import (
 
 	"github.com/yairgd/gdbforge/internal/gdb"
 	"github.com/yairgd/gdbforge/internal/gdbforge/debugger"
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"github.com/yairgd/gdbforge/internal/pydbg"
 	"github.com/yairgd/termforge/platform"
 	"github.com/yairgd/termforge/ptyx"
@@ -76,6 +77,8 @@ func (b *PYBackend) InferiorTTY() *ptyx.TTY {
 	}
 	return nil
 }
+
+func (b *PYBackend) Processes() *models.Session { return b.client().Processes() }
 
 // ConfigureInferiorTTY: pydbg wires the inferior PTY when it starts the program.
 func (b *PYBackend) ConfigureInferiorTTY() error { return nil }

@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-delve/delve/service/rpc2"
 
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"github.com/yairgd/termforge/ptyx"
 )
 
@@ -32,7 +33,7 @@ const (
 // headless server. Inferior program I/O uses a separate TTY (--tty).
 type Client struct {
 	*ptyx.TTY
-	inferior   *ptyx.TTY
+	procs      *models.Session // inferior 1 only
 	RPC        *rpc2.RPCClient
 	headless   *exec.Cmd
 	listenAddr string
@@ -69,17 +70,17 @@ func NewClientOpts(dlvPath string, dlvArgs []string, opts ClientOptions) (*Clien
 // is set, program stdio uses that path (owned pts from OpenExternalTTY); otherwise
 // gdbforge allocates an internal pair for the IO pane.
 func newHeadlessRPCClient(dlvPath string, dlvArgs []string, extTTY string) (*Client, error) {
-	c := &Client{}
+	c := &Client{procs: models.NewSession()}
 	var ttyPath string
 	if extTTY != "" {
-		c.inferior = ptyx.AttachPath(extTTY)
+		c.procs.SetTTY(1, ptyx.AttachPath(extTTY))
 		ttyPath = extTTY
 	} else {
 		inf, err := ptyx.Open()
 		if err != nil {
 			return nil, err
 		}
-		c.inferior = inf
+		c.procs.SetTTY(1, inf)
 		ttyPath = inf.SlaveName()
 	}
 
@@ -215,8 +216,9 @@ func NewConnectClient(dlvPath, addr string) (*Client, error) {
 		TTY:        cli,
 		RPC:        rpc,
 		listenAddr: addr,
-		inferior:   ptyx.AttachPath("headless:" + addr),
+		procs:      models.NewSession(),
 	}
+	c.procs.SetTTY(1, ptyx.AttachPath("headless:"+addr))
 	out, err := c.waitForPrompt(startupPromptWait)
 	if err != nil {
 		c.Close()
@@ -246,15 +248,22 @@ func normalizeConnectAddr(addr string) string {
 func (c *Client) ConfigureInferiorTTY() error { return nil }
 
 func (c *Client) InferiorTTYPath() string {
-	if c == nil || c.inferior == nil {
-		return ""
-	}
-	return c.inferior.SlaveName()
+	return c.stdio().SlaveName()
 }
 
 func (c *Client) UsesExternalInferiorTTY() bool {
-	return c != nil && c.inferior != nil && c.inferior.IsExternal()
+	return c.stdio().IsExternal()
 }
+
+// Processes is the session tree; nil before the client exists.
+func (c *Client) Processes() *models.Session {
+	if c == nil {
+		return nil
+	}
+	return c.procs
+}
+
+func (c *Client) stdio() *ptyx.TTY { return c.Processes().TTY(1) }
 
 func (c *Client) SetInferiorTTYPath(path string) error {
 	path = strings.TrimSpace(path)
@@ -272,10 +281,10 @@ func (c *Client) SetInferiorTTYPath(path string) error {
 }
 
 func (c *Client) InferiorTTY() *ptyx.TTY {
-	if c == nil || c.inferior == nil || !c.inferior.HasMaster() {
-		return nil
+	if tty := c.stdio(); tty.HasMaster() {
+		return tty
 	}
-	return c.inferior
+	return nil
 }
 
 func (c *Client) waitForPrompt(timeout time.Duration) (string, error) {
@@ -397,10 +406,7 @@ func (c *Client) Interrupt() error {
 }
 
 func (c *Client) closeInferior() {
-	if c != nil && c.inferior != nil && c.inferior.HasMaster() {
-		c.inferior.Close()
-		c.inferior = nil
-	}
+	c.Processes().Close()
 }
 
 func (c *Client) Close() {

@@ -8,6 +8,7 @@ import (
 	"github.com/yairgd/gdbforge/internal/dlv"
 	"github.com/yairgd/gdbforge/internal/gdb"
 	"github.com/yairgd/gdbforge/internal/gdbforge/debugger"
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"github.com/yairgd/termforge/platform"
 	"github.com/yairgd/termforge/ptyx"
 )
@@ -61,6 +62,8 @@ func (b *DLVBackend) ReplaceClient(client *dlv.Client) {
 	b.Input = dlv.NewInputState()
 	b.Confirm.Clear()
 }
+
+func (b *DLVBackend) Processes() *models.Session { return b.client().Processes() }
 
 func (b *DLVBackend) TakeStartupOutput() string {
 	if c := b.client(); c != nil {

@@ -28,26 +28,21 @@ type inferiorHost interface {
 	GDBWidget() *widgets.GDBWidget
 	Debug() *debugstate.State
 	Backend() backend.Backend
+	Processes() *models.Session // owns the inferior PTYs; nil with no client
 	GdbMcp() *mcp.GdbMcpService
 	PostInterrupt(payload any)
 	RequestFrame()
 }
 
-// inferiorSlot is one inferior's tab in the IO pane.
-type inferiorSlot struct {
-	info models.InferiorInfo
-	tty  *ptyx.TTY // nil for inferior 1: GDBClient owns and closes its PTY
-	out  *widgets.OutputWidget
-}
-
-// inferiorIOCtl owns the program stdio domain: the inferior PTYs, the IO pane
-// tabs, and internal/external tty switches.
+// inferiorIOCtl owns the program stdio domain: the IO pane tabs and internal/external
+// tty switches. The PTYs belong to the debugger client's models.Session.
 // DebuggerApp wires it; the ctl owns the domain.
 type inferiorIOCtl struct {
 	host    inferiorHost
-	slots   []*inferiorSlot
-	current int                       // GDB's current inferior at the last sync
-	openTTY func() (*ptyx.TTY, error) // ptyx.Open; tests replace it
+	outs    map[int]*widgets.OutputWidget // by inferior number
+	infos   []models.InferiorInfo         // tab order and titles, as last synced
+	current int                           // GDB's current inferior at the last sync
+	openTTY func() (*ptyx.TTY, error)     // ptyx.Open; tests replace it
 }
 
 // ttyAssignFailedMsg reports a GDB ^error for -inferior-tty-set.
@@ -59,7 +54,8 @@ type ttyAssignFailedMsg struct {
 // init creates the tab of inferior 1 and returns the tabbed IO pane.
 func (c *inferiorIOCtl) init(log *widgets.OutputWidget) *widgets.InferiorTabsWidget {
 	c.current = 1
-	c.slots = []*inferiorSlot{{info: models.InferiorInfo{ID: 1}, out: c.newOutput()}}
+	c.infos = []models.InferiorInfo{{ID: 1}}
+	c.outs = map[int]*widgets.OutputWidget{1: c.newOutput()}
 	return widgets.NewInferiorTabsWidget(c.tabs(log), 1)
 }
 
@@ -71,20 +67,20 @@ func (c *inferiorIOCtl) newOutput() *widgets.OutputWidget {
 	return out
 }
 
-func (c *inferiorIOCtl) slot(id int) *inferiorSlot {
-	for _, s := range c.slots {
-		if s.info.ID == id {
-			return s
+func (c *inferiorIOCtl) info(id int) (models.InferiorInfo, bool) {
+	for _, it := range c.infos {
+		if it.ID == id {
+			return it, true
 		}
 	}
-	return nil
+	return models.InferiorInfo{}, false
 }
 
 // mainOut is where the program tty, external-tty notice and serial console go:
 // inferior 1's tab, or the log once that inferior was removed.
 func (c *inferiorIOCtl) mainOut() *widgets.OutputWidget {
-	if s := c.slot(1); s != nil {
-		return s.out
+	if out := c.outs[1]; out != nil {
+		return out
 	}
 	if c.host == nil {
 		return nil
@@ -94,41 +90,40 @@ func (c *inferiorIOCtl) mainOut() *widgets.OutputWidget {
 
 func (c *inferiorIOCtl) tabs(log *widgets.OutputWidget) []widgets.IOTab {
 	tabs := []widgets.IOTab{{ID: widgets.LogTabID, Title: "log", Out: log}}
-	for _, s := range c.slots {
-		title := fmt.Sprintf("i%d", s.info.ID)
-		if s.info.Executable != "" {
-			title += ":" + filepath.Base(s.info.Executable)
+	for _, it := range c.infos {
+		title := fmt.Sprintf("i%d", it.ID)
+		if it.Executable != "" {
+			title += ":" + filepath.Base(it.Executable)
 		}
-		tabs = append(tabs, widgets.IOTab{ID: s.info.ID, Title: title, Out: s.out})
+		tabs = append(tabs, widgets.IOTab{ID: it.ID, Title: title, Out: c.outs[it.ID]})
 	}
 	return tabs
 }
 
-// sync matches the tabs to GDB's inferior list by ID.
+// sync records GDB's inferior list and matches the tabs to it by ID.
 func (c *inferiorIOCtl) sync(items []models.InferiorInfo) {
 	h := c.host
 	if h == nil || h.IOTabs() == nil || len(items) == 0 {
 		return
 	}
-	slots := make([]*inferiorSlot, 0, len(items))
+	h.Processes().Report(items)
 	current := c.current
+	listed := map[int]bool{}
 	for _, it := range items {
-		s := c.slot(it.ID)
-		if s == nil {
-			s = c.addSlot(it)
+		listed[it.ID] = true
+		if c.outs[it.ID] == nil {
+			c.addTab(it)
 		}
-		s.info = it
-		slots = append(slots, s)
 		if it.Current {
 			current = it.ID
 		}
 	}
-	for _, s := range c.slots {
-		if !slices.Contains(slots, s) {
-			s.release()
+	for id := range c.outs {
+		if !listed[id] {
+			c.release(id)
 		}
 	}
-	c.slots = slots
+	c.infos = slices.Clone(items)
 	h.IOTabs().SetTabs(c.tabs(h.OutputWidget()))
 	// Only on a change, so a tab the user picked stays.
 	if current != c.current {
@@ -138,24 +133,43 @@ func (c *inferiorIOCtl) sync(items []models.InferiorInfo) {
 	h.RequestFrame()
 }
 
-func (c *inferiorIOCtl) addSlot(it models.InferiorInfo) *inferiorSlot {
-	s := &inferiorSlot{info: it, out: c.newOutput()}
+// addTab creates its tab and, but for inferior 1, its terminal.
+func (c *inferiorIOCtl) addTab(it models.InferiorInfo) {
+	out := c.newOutput()
+	c.outs[it.ID] = out
+	if it.ID == 1 {
+		return
+	}
 	open := c.openTTY
 	if open == nil {
 		open = ptyx.Open
 	}
 	tty, err := open()
 	if err != nil {
-		c.reportTTY(s, it.ID, err)
-		return s
+		c.reportTTY(it.ID, err)
+		return
 	}
-	s.tty = tty
-	c.wireTo(s.out, tty)
+	c.host.Processes().SetTTY(it.ID, tty)
+	c.wireTo(out, tty)
 	if it.PID != "" {
-		s.out.AppendHostLine("already running: its output may be on another terminal (a forked child keeps its parent's)")
+		out.AppendHostLine("already running: its output may be on another terminal (a forked child keeps its parent's)")
 	}
 	c.assign(it.ID, tty.SlaveName())
-	return s
+}
+
+// release detaches a removed inferior's widget before its PTY closes.
+func (c *inferiorIOCtl) release(id int) {
+	c.outs[id].Detach()
+	delete(c.outs, id)
+	c.host.Processes().Remove(id)
+}
+
+// close detaches every tab; the client closes the PTYs.
+func (c *inferiorIOCtl) close() {
+	for _, out := range c.outs {
+		out.Detach()
+	}
+	c.outs, c.infos = nil, nil
 }
 
 // assign runs in the background: GDB may be slow to answer.
@@ -176,50 +190,33 @@ func (c *inferiorIOCtl) assign(id int, path string) {
 }
 
 func (c *inferiorIOCtl) onAssignFailed(msg ttyAssignFailedMsg) {
-	c.reportTTY(c.slot(msg.id), msg.id, msg.err)
+	c.reportTTY(msg.id, msg.err)
 }
 
 // pickInferiorTab switches GDB to the inferior whose IO tab was clicked, as Enter in
 // the Inferiors pane does (which also selects the row). The log tab switches nothing.
 func (a *DebuggerApp) pickInferiorTab(id int) {
-	s := a.inferiorIO.slot(id)
+	info, ok := a.inferiorIO.info(id)
 	// Only GDB has inferiors. Always send: with the Inferiors pane hidden, a stop can
 	// have moved GDB without us knowing.
-	if s == nil || a.backend == nil || a.backend.Kind() != backend.GDB {
+	if !ok || a.backend == nil || a.backend.Kind() != backend.GDB {
 		return
 	}
-	info := s.info
 	info.File, info.Line, info.Func = "", 0, "" // may be old: show what GDB answers
 	a.debugInfo.onInferiorActivate(events.InferiorActivateMsg{Inferior: info})
 }
 
 // reportTTY writes the error to the inferior's tab (if it still has one) and to the log.
-func (c *inferiorIOCtl) reportTTY(s *inferiorSlot, id int, err error) {
+func (c *inferiorIOCtl) reportTTY(id int, err error) {
 	h := c.host
 	line := fmt.Sprintf("inferior %d has no terminal here: %v", id, err)
-	if s != nil {
-		s.out.AppendHostLine(line)
+	if out := c.outs[id]; out != nil {
+		out.AppendHostLine(line)
 	}
 	if log := h.OutputWidget(); log != nil {
 		log.AppendHostLine(line)
 	}
 	h.RequestFrame()
-}
-
-func (s *inferiorSlot) release() {
-	s.out.Detach()
-	if s.tty != nil {
-		s.tty.Close()
-		s.tty = nil
-	}
-}
-
-// close releases every tab's PTY.
-func (c *inferiorIOCtl) close() {
-	for _, s := range c.slots {
-		s.release()
-	}
-	c.slots = nil
 }
 
 // wire attaches the program PTY (or serial console) to the main tab.

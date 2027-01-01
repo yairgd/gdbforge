@@ -175,6 +175,14 @@ func (a *DebuggerApp) OutputWidget() *widgets.OutputWidget { return a.outputWidg
 
 func (a *DebuggerApp) IOTabs() *widgets.InferiorTabsWidget { return a.ioTabs }
 
+// Processes is the debugger's session tree, nil with no debugger.
+func (a *DebuggerApp) Processes() *models.Session {
+	if a.backend == nil {
+		return nil
+	}
+	return a.backend.Processes()
+}
+
 func (a *DebuggerApp) SyncIOTabs(items []models.InferiorInfo) { a.inferiorIO.sync(items) }
 
 func (a *DebuggerApp) ShowInferiorTab(id int) {

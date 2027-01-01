@@ -22,8 +22,9 @@ import (
 )
 
 type stubInferiorHost struct {
-	log  *widgets.OutputWidget
-	tabs *widgets.InferiorTabsWidget
+	log   *widgets.OutputWidget
+	tabs  *widgets.InferiorTabsWidget
+	procs *models.Session
 }
 
 func (s *stubInferiorHost) OutputWidget() *widgets.OutputWidget { return s.log }
@@ -33,13 +34,14 @@ func (s *stubInferiorHost) State() *platform.AppState           { return nil }
 func (s *stubInferiorHost) GDBWidget() *widgets.GDBWidget       { return nil }
 func (s *stubInferiorHost) Debug() *debugstate.State            { return nil }
 func (s *stubInferiorHost) Backend() backend.Backend            { return nil }
+func (s *stubInferiorHost) Processes() *models.Session          { return s.procs }
 func (s *stubInferiorHost) GdbMcp() *mcp.GdbMcpService          { return nil }
 func (s *stubInferiorHost) PostInterrupt(any)                   {}
 func (s *stubInferiorHost) RequestFrame()                       {}
 
 func newIOTestCtl(t *testing.T) (*inferiorIOCtl, *stubInferiorHost, *[]*ptyx.TTY) {
 	t.Helper()
-	h := &stubInferiorHost{log: widgets.NewOutputWidget()}
+	h := &stubInferiorHost{log: widgets.NewOutputWidget(), procs: models.NewSession()}
 	c := &inferiorIOCtl{host: h}
 	opened := &[]*ptyx.TTY{}
 	c.openTTY = func() (*ptyx.TTY, error) {
@@ -50,7 +52,7 @@ func newIOTestCtl(t *testing.T) (*inferiorIOCtl, *stubInferiorHost, *[]*ptyx.TTY
 		return tty, err
 	}
 	h.tabs = c.init(h.log)
-	t.Cleanup(c.close)
+	t.Cleanup(func() { c.close(); h.procs.Close() })
 	return c, h, opened
 }
 
@@ -64,8 +66,8 @@ func infs(current int, ids ...int) []models.InferiorInfo {
 
 func slotIDs(c *inferiorIOCtl) []int {
 	var ids []int
-	for _, s := range c.slots {
-		ids = append(ids, s.info.ID)
+	for _, it := range c.infos {
+		ids = append(ids, it.ID)
 	}
 	return ids
 }
@@ -102,23 +104,25 @@ func TestIOTabsSyncByID(t *testing.T) {
 		t.Fatal("only the removed inferior's PTY is closed")
 	}
 	c.close()
+	h.procs.Close()
 	if (*opened)[1].HasMaster() {
 		t.Fatal("shutdown closes the PTYs")
 	}
 }
 
-// Inferior 1's PTY belongs to GDBClient.
+// Inferior 1's PTY stays for the session, even without its tab.
 func TestIOTabsLeaveFirstPTYOpen(t *testing.T) {
-	c, _, _ := newIOTestCtl(t)
+	c, h, _ := newIOTestCtl(t)
 	tty, err := ptyx.Open()
 	if err != nil {
 		t.Skip(err)
 	}
 	defer tty.Close()
+	h.procs.SetTTY(1, tty)
 	c.wire(tty)
 	c.sync(infs(2, 2))
 	if !tty.HasMaster() {
-		t.Fatal("closed GDBClient's PTY")
+		t.Fatal("closed inferior 1's PTY")
 	}
 	if c.mainOut() != c.host.OutputWidget() {
 		t.Fatal("without inferior 1 the main tab is the log")

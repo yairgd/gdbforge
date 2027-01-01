@@ -8,6 +8,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yairgd/gdbforge/internal/gdbforge/models"
 	"github.com/yairgd/termforge/ptyx"
 )
 
@@ -16,7 +17,7 @@ import (
 type GDBClient struct {
 	*ptyx.TTY  // MI PTY — ptyx.Session
 	CLI        *ptyx.TTY
-	inferior   *ptyx.TTY
+	procs      *models.Session // what GDB reported, with each inferior's stdio
 	Quit       QuitGate
 	startupOut string
 }
@@ -77,18 +78,18 @@ func NewGDBClientOpts(gdbPath string, gdbArgs []string, opts ClientOptions) (*GD
 		return nil, err
 	}
 
-	c := &GDBClient{CLI: cli, TTY: mi}
+	c := &GDBClient{CLI: cli, TTY: mi, procs: models.NewSession()}
 
 	ext := strings.TrimSpace(opts.InferiorTTY)
 	if ext != "" {
-		c.inferior = ptyx.AttachPath(ext)
+		c.procs.SetTTY(1, ptyx.AttachPath(ext))
 	} else {
 		inf, err := ptyx.Open()
 		if err != nil {
 			c.Close()
 			return nil, err
 		}
-		c.inferior = inf
+		c.procs.SetTTY(1, inf)
 	}
 
 	out, err := waitTTYPrompt(cli, startupPromptWait)
@@ -149,6 +150,17 @@ func (c *GDBClient) TakeStartupOutput() string {
 	return s
 }
 
+// Processes is the session tree; nil before the client exists.
+func (c *GDBClient) Processes() *models.Session {
+	if c == nil {
+		return nil
+	}
+	return c.procs
+}
+
+// stdio is inferior 1's terminal, which the InferiorTTY* methods act on.
+func (c *GDBClient) stdio() *ptyx.TTY { return c.Processes().TTY(1) }
+
 // ConfigureInferiorTTY routes the first inferior's stdio to the inferior path via MI.
 // Other inferiors get their own terminal from the IO pane.
 func (c *GDBClient) ConfigureInferiorTTY() error {
@@ -164,15 +176,12 @@ func (c *GDBClient) ConfigureInferiorTTY() error {
 
 // InferiorTTYPath returns the path passed to -inferior-tty-set.
 func (c *GDBClient) InferiorTTYPath() string {
-	if c == nil || c.inferior == nil {
-		return ""
-	}
-	return c.inferior.SlaveName()
+	return c.stdio().SlaveName()
 }
 
 // UsesExternalInferiorTTY reports whether stdio is an external terminal path.
 func (c *GDBClient) UsesExternalInferiorTTY() bool {
-	return c != nil && c.inferior != nil && c.inferior.IsExternal()
+	return c.stdio().IsExternal()
 }
 
 // SetInferiorTTYPath switches -inferior-tty-set to path.
@@ -182,22 +191,16 @@ func (c *GDBClient) SetInferiorTTYPath(path string) error {
 	}
 	path = strings.TrimSpace(path)
 	if path == "" || path == "internal" {
-		if c.inferior == nil || c.inferior.IsExternal() {
-			if c.inferior != nil && c.inferior.HasMaster() {
-				c.inferior.Close()
-			}
+		if cur := c.stdio(); cur == nil || cur.IsExternal() {
 			inf, err := ptyx.Open()
 			if err != nil {
 				return err
 			}
-			c.inferior = inf
+			c.procs.SetTTY(1, inf)
 		}
 		return c.ConfigureInferiorTTY()
 	}
-	if c.inferior != nil && c.inferior.HasMaster() {
-		c.inferior.Close()
-	}
-	c.inferior = ptyx.AttachPath(path)
+	c.procs.SetTTY(1, ptyx.AttachPath(path))
 	return c.ConfigureInferiorTTY()
 }
 
@@ -324,10 +327,10 @@ func gdbArgsHasPaginationOff(gdbArgs []string) bool {
 
 // InferiorTTY returns the in-process inferior PTY master, or nil when external.
 func (c *GDBClient) InferiorTTY() *ptyx.TTY {
-	if c == nil || c.inferior == nil || !c.inferior.HasMaster() {
-		return nil
+	if tty := c.stdio(); tty.HasMaster() {
+		return tty
 	}
-	return c.inferior
+	return nil
 }
 
 // RequestQuit applies Ctrl-D / EOF quit policy.
@@ -399,15 +402,12 @@ func signalInferiorTSTP(pidStr string) error {
 	return syscall.Kill(pid, syscall.SIGTSTP)
 }
 
-// Close tears down CLI, MI, and inferior PTYs.
+// Close tears down the CLI, MI and every inferior PTY.
 func (c *GDBClient) Close() {
 	if c == nil {
 		return
 	}
-	if c.inferior != nil && c.inferior.HasMaster() {
-		c.inferior.Close()
-		c.inferior = nil
-	}
+	c.procs.Close()
 	if c.CLI != nil {
 		c.CLI.Close()
 		c.CLI = nil

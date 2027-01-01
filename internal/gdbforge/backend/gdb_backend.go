@@ -44,6 +44,8 @@ func (b *GDBBackend) client() *gdb.GDBClient {
 	return b.Client
 }
 
+func (b *GDBBackend) Processes() *models.Session { return b.client().Processes() }
+
 func (b *GDBBackend) TakeStartupOutput() string {
 	if c := b.client(); c != nil {
 		return c.TakeStartupOutput()

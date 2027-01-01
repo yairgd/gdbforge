@@ -371,7 +371,9 @@ Two PTYs, like Delve, but the console is gdbforge's own REPL and machine control
 
 The IO pane is `InferiorTabsWidget`: a `log` tab and one `OutputWidget` per inferior. Inferior 1
 uses the PTY opened with the GDB session; `inferiorIOCtl` opens one more for each further GDB
-inferior and sends `-inferior-tty-set --thread-group iN`. Behavior and limits:
+inferior and sends `-inferior-tty-set --thread-group iN`. Every inferior PTY belongs to the
+debugger client's `models.Session`, next to what the debugger reported about that process;
+`inferiorIOCtl` keeps only the widgets and detaches one before its PTY closes. Behavior and limits:
 [MULTI_PROCESS.md](MULTI_PROCESS.md#multi-inferior-io-design-decisions-and-known-limitations).
 
 Each terminal is wired the same way:

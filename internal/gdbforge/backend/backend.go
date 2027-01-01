@@ -19,6 +19,8 @@ type Backend interface {
 
 	TakeStartupOutput() string
 	InferiorTTY() *ptyx.TTY
+	// Processes is what the debugger reported about its inferiors; nil with no client.
+	Processes() *models.Session
 	ConfigureInferiorTTY() error
 	// AssignInferiorTTY gives inferior num its own stdio terminal (GDB only).
 	AssignInferiorTTY(ctx context.Context, q Querier, num int, path string) error

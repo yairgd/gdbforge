@@ -14,9 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/yairgd/termforge/ptyx"
-
 	"github.com/yairgd/gdbforge/internal/gdbforge/models"
+	"github.com/yairgd/termforge/ptyx"
 )
 
 const (
@@ -55,9 +54,9 @@ type Options struct {
 // separately) and an inferior PTY for the program's stdio.
 type Client struct {
 	*ptyx.TTY
-	inferior *ptyx.TTY
-	python   string
-	args     []string
+	procs  *models.Session // inferior 1 only
+	python string
+	args   []string
 
 	mu       sync.Mutex
 	d        *dapConn
@@ -100,19 +99,19 @@ func NewClient(python string, args []string, opts Options) (*Client, error) {
 			python, strings.TrimSpace(string(out)))
 	}
 
-	c := &Client{python: python, args: args}
+	c := &Client{python: python, args: args, procs: models.NewSession()}
 	if ext := strings.TrimSpace(opts.InferiorTTY); ext != "" {
-		c.inferior = ptyx.AttachPath(ext)
+		c.procs.SetTTY(1, ptyx.AttachPath(ext))
 	} else {
 		inf, err := ptyx.Open()
 		if err != nil {
 			return nil, err
 		}
-		c.inferior = inf
+		c.procs.SetTTY(1, inf)
 	}
 	con, err := ptyx.Open()
 	if err != nil {
-		c.inferior.Close()
+		c.procs.Close()
 		return nil, err
 	}
 	c.TTY = con
@@ -163,7 +162,7 @@ func (c *Client) spawn() error {
 		env = append(env, "PYTHONPATH="+pp)
 	}
 	cmd.Env = env
-	slave, err := os.OpenFile(c.inferior.SlaveName(), os.O_RDWR, 0)
+	slave, err := os.OpenFile(c.procs.TTY(1).SlaveName(), os.O_RDWR, 0)
 	if err != nil {
 		return fmt.Errorf("open inferior tty: %w", err)
 	}
@@ -265,7 +264,15 @@ func (c *Client) conn() *dapConn {
 }
 
 // InferiorTTY is the PTY carrying the program's stdin/stdout/stderr.
-func (c *Client) InferiorTTY() *ptyx.TTY { return c.inferior }
+func (c *Client) InferiorTTY() *ptyx.TTY { return c.procs.TTY(1) }
+
+// Processes is the session tree; nil before the client exists.
+func (c *Client) Processes() *models.Session {
+	if c == nil {
+		return nil
+	}
+	return c.procs
+}
 
 // TakeStartupOutput returns text to show before the first prompt (none yet).
 func (c *Client) TakeStartupOutput() string { return "" }
@@ -516,7 +523,7 @@ func (c *Client) Close() {
 		c.console.stop()
 	}
 	c.TTY.Close()
-	c.inferior.Close()
+	c.procs.Close()
 }
 
 // requireStopped guards read requests, which block while the target runs.
