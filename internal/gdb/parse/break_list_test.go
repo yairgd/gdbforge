@@ -63,3 +63,23 @@ func TestParseBreakListAllKeepsWatchpointsAndHits(t *testing.T) {
 		t.Fatalf("second=%+v", got[1])
 	}
 }
+
+// Shape recorded from GDB 18.1 (mi2): the locations follow their breakpoint without a name.
+func TestParseBreakListEnabledIsTheBreakpointsOwn(t *testing.T) {
+	raw := `^done,BreakpointTable={body=[` +
+		`bkpt={number="1",type="breakpoint",disp="keep",enabled="y",addr="<MULTIPLE>",times="0"},` +
+		`{number="1.1",enabled="n",addr="0x11b2",func="twice<int>(int)",fullname="/tmp/w.cpp",line="2"},` +
+		`{number="1.2",enabled="y",addr="0x11c6",func="twice<double>(double)",fullname="/tmp/w.cpp",line="2"},` +
+		`bkpt={number="2",type="breakpoint",disp="keep",enabled="n",addr="<MULTIPLE>",times="0"},` +
+		`{number="2.1",enabled="y",addr="0x11b2",fullname="/tmp/w.cpp",line="3"}]}`
+	got := ParseBreakList(raw)
+	if len(got) != 2 {
+		t.Fatalf("got %d rows, want 2: %+v", len(got), got)
+	}
+	if !got[0].Enabled || got[0].Line != 2 {
+		t.Fatalf("one disabled location must not disable the breakpoint: %+v", got[0])
+	}
+	if got[1].Enabled {
+		t.Fatalf("disabled breakpoint shown enabled: %+v", got[1])
+	}
+}

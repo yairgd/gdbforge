@@ -187,9 +187,7 @@ func (m *GdbInputState) consumeLine(line string, out *MiUpdate) {
 		out.State = Error
 		msg := ExtractMIField(line, "msg")
 		out.ErrorMsg = msg
-		if msg != "" {
-			out.DisplayLines = append(out.DisplayLines, msg)
-		}
+		out.DisplayLines = append(out.DisplayLines, displayLines(msg)...)
 
 	case strings.HasPrefix(line, "^running"):
 		m.state = Running
@@ -390,7 +388,11 @@ func decodeStreamPayload(line string) []string {
 	if len(line) < 3 || line[len(line)-1] != '"' {
 		return nil
 	}
-	text := DecodeMIString(line[2 : len(line)-1])
+	return displayLines(DecodeMIString(line[2 : len(line)-1]))
+}
+
+// displayLines splits decoded text into console rows.
+func displayLines(text string) []string {
 	text = ExpandTabs(text, 8)
 	if text == "" {
 		return nil

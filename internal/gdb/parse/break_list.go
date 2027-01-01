@@ -75,8 +75,9 @@ func parseBreakList(raw string, all bool) []models.BreakInfo {
 		}
 		hits, _ := strconv.Atoi(extractQuotedField(chunk, "times"))
 		out = append(out, models.BreakInfo{
-			Number:    num,
-			Enabled:   !strings.Contains(chunk, `enabled="n"`),
+			Number: num,
+			// The first one is the breakpoint's own; its locations follow with theirs.
+			Enabled:   extractQuotedField(chunk, "enabled") != "n",
 			Condition: unescapeMI(extractQuotedField(chunk, "cond")),
 			File:      unescapeMI(file),
 			Line:      line,

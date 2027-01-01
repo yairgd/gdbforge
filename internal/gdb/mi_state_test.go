@@ -2,6 +2,7 @@ package gdb
 
 import (
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -290,5 +291,16 @@ func TestPushRawSwitchingToInferior(t *testing.T) {
 	}
 	if u = st.PushRaw(`~"$1 = 2\n"` + "\n"); u.InferiorsChanged {
 		t.Fatal("other console text must not set InferiorsChanged")
+	}
+}
+
+func TestErrorMessageEscapes(t *testing.T) {
+	u := NewGdbInputState().PushRaw(`^error,msg="No symbol \"caf\303\251\".\nTry \"x\\y\"."` + "\n")
+	if want := "No symbol \"café\".\nTry \"x\\y\"."; u.ErrorMsg != want {
+		t.Fatalf("ErrorMsg=%q want %q", u.ErrorMsg, want)
+	}
+	// One entry per text line: the console paints each entry as a row.
+	if want := []string{`No symbol "café".`, `Try "x\y".`}; !slices.Equal(u.DisplayLines, want) {
+		t.Fatalf("DisplayLines=%q want %q", u.DisplayLines, want)
 	}
 }

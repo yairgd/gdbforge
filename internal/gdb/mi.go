@@ -2,7 +2,6 @@ package gdb
 
 import (
 	"github.com/yairgd/gdbforge/internal/gdbforge/mitext"
-	"strconv"
 	"strings"
 )
 
@@ -14,50 +13,22 @@ const (
 	Running
 )
 
+// ExtractMIField returns the decoded value of the first key="value" in line, or "".
 func ExtractMIField(line, key string) string {
-	// מחפש pattern: key="value"
-
-	prefix := key + "=\""
-	start := strings.Index(line, prefix)
-	if start == -1 {
+	_, rest, ok := strings.Cut(line, key+"=\"")
+	if !ok {
 		return ""
 	}
-
-	start += len(prefix)
-
-	// מצא סוף string (quote שלא escaped)
-	var value strings.Builder
-	escaped := false
-
-	for i := start; i < len(line); i++ {
-		c := line[i]
-
-		if escaped {
-			value.WriteByte(c)
-			escaped = false
-			continue
+	end := 0
+	for end < len(rest) && rest[end] != '"' {
+		if rest[end] == '\\' {
+			end++ // the escaped character may be a quote
 		}
-
-		if c == '\\' {
-			escaped = true
-			continue
-		}
-
-		if c == '"' {
-			break
-		}
-
-		value.WriteByte(c)
+		end++
 	}
-
-	// unescape כמו MI
-	unescaped, err := strconv.Unquote(`"` + value.String() + `"`)
-	if err != nil {
-		return value.String()
-	}
-
-	return unescaped
+	return DecodeMIString(rest[:min(end, len(rest))])
 }
+
 func ExpandTabs(s string, tabSize int) string {
 	var result strings.Builder
 	col := 0

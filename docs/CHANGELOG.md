@@ -11,6 +11,8 @@ Release history for gdbforge. Binaries for each version are on the
 
 ## Unreleased
 
+- **Breakpoints with several locations** — `list_breakpoints` (MCP and REST) no longer reports the whole breakpoint as disabled when one location is disabled.
+- **GDB error messages with escapes** — line breaks and non-ASCII text in an error now show correctly in the console instead of as `n` and `303251`.
 - **Threads pane follows the console** — `thread N` or `inferior N` typed in the GDB console now updates the Threads pane, and its highlight moves to the current thread.
 - **GDB `-x` scripts and run commands work at startup** — `-x script`, `-ex run`, `-ex start`, `-ex continue` and similar now run, in order, once the UI is up. GDB used to run them before gdbforge was connected, so it could hang waiting for a prompt or refuse `mi-async`.
 - **Long `~/.gdbinit` output no longer blocks startup** — GDB's pager stopped it at the first screenful.
