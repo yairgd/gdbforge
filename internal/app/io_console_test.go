@@ -217,7 +217,7 @@ func TestInferiorTabAndRowFollowEachOther(t *testing.T) {
 		t.Skip(err)
 	}
 	defer mi.Close()
-	be := backend.NewGDB(&gdb.GDBClient{TTY: mi})
+	be := backend.NewGDB(&gdb.GDBClient{MI: mi})
 	a := &DebuggerApp{appShell: stateShell{}, DebugSession: DebugSession{debug: debugstate.New(nil), backend: be}}
 	a.debugInfo.host = a
 	a.inferiorIO.host = a

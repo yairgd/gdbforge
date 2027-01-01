@@ -1,6 +1,7 @@
 package gdb
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
@@ -15,8 +16,8 @@ import (
 // GDBClient owns three PTYs: CLI (user console), MI (backend), and inferior
 // (program stdio). Session I/O uses the MI PTY after bootstrap via new-ui.
 type GDBClient struct {
-	*ptyx.TTY  // MI PTY — ptyx.Session
-	CLI        *ptyx.TTY
+	CLI        *ptyx.TTY       // GDB console
+	MI         *ptyx.TTY       // machine interface; the ptyx.Session methods use it
 	procs      *models.Session // what GDB reported, with each inferior's stdio
 	Quit       QuitGate
 	startupOut string
@@ -78,7 +79,7 @@ func NewGDBClientOpts(gdbPath string, gdbArgs []string, opts ClientOptions) (*GD
 		return nil, err
 	}
 
-	c := &GDBClient{CLI: cli, TTY: mi, procs: models.NewSession()}
+	c := &GDBClient{CLI: cli, MI: mi, procs: models.NewSession()}
 	c.Quit.procs = c.procs
 
 	ext := strings.TrimSpace(opts.InferiorTTY)
@@ -125,6 +126,17 @@ func NewGDBClientOpts(gdbPath string, gdbArgs []string, opts ClientOptions) (*GD
 	return c, nil
 }
 
+// ptyx.Session: backend commands and their replies go over MI.
+
+func (c *GDBClient) Send(cmd string) error    { return c.MI.Send(cmd) }
+func (c *GDBClient) SendRaw(raw string) error { return c.MI.SendRaw(raw) }
+
+func (c *GDBClient) Subscribe() (<-chan ptyx.PtyOutputMsg, func()) { return c.MI.Subscribe() }
+
+func (c *GDBClient) WithWrite(ctx context.Context, fn func(w ptyx.PTYWriter) error) error {
+	return c.MI.WithWrite(ctx, fn)
+}
+
 // CLITTY returns the GDB console PTY wired to the GDB terminal widget.
 func (c *GDBClient) CLITTY() *ptyx.TTY {
 	if c == nil {
@@ -138,7 +150,7 @@ func (c *GDBClient) MITTY() *ptyx.TTY {
 	if c == nil {
 		return nil
 	}
-	return c.TTY
+	return c.MI
 }
 
 // TakeStartupOutput returns and clears bytes captured through the first CLI prompt.
@@ -172,7 +184,7 @@ func (c *GDBClient) ConfigureInferiorTTY() error {
 	if path == "" {
 		return nil
 	}
-	return c.Send(fmt.Sprintf("-inferior-tty-set --thread-group i1 %s", path))
+	return c.MI.Send(fmt.Sprintf("-inferior-tty-set --thread-group i1 %s", path))
 }
 
 // InferiorTTYPath returns the path passed to -inferior-tty-set.
@@ -353,8 +365,8 @@ func (c *GDBClient) Interrupt() error {
 	if c == nil {
 		return nil
 	}
-	if c.TTY != nil {
-		if err := c.TTY.Send(MIExecInterrupt); err == nil {
+	if c.MI != nil {
+		if err := c.MI.Send(MIExecInterrupt); err == nil {
 			return nil
 		}
 	}
@@ -418,8 +430,8 @@ func (c *GDBClient) Close() {
 		c.CLI.Close()
 		c.CLI = nil
 	}
-	if c.TTY != nil {
+	if c.MI != nil {
 		// Not cleared: a background refresh may still query, and a closed TTY just returns errors.
-		c.TTY.Close()
+		c.MI.Close()
 	}
 }

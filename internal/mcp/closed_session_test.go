@@ -14,7 +14,7 @@ func TestQueryAfterClientClose(t *testing.T) {
 	if err != nil {
 		t.Skip(err)
 	}
-	cl := &gdb.GDBClient{TTY: tty}
+	cl := &gdb.GDBClient{MI: tty}
 	s := NewGdbMcpService(cl, nil)
 	cl.Close()
 	cl.Close()
